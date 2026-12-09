@@ -1,6 +1,11 @@
 import JSZip from 'jszip';
 import { CIRCLED_NUMBERS, type ExamMetadata } from '@/types/exam';
 import { latexToPlainMath } from '@/lib/math-render';
+import {
+  estimateEquationBox,
+  latexToHwpScript,
+  tokenizeMathSegments,
+} from '@/lib/hwp-equation';
 import type { PrintableQuestion } from '@/lib/exporters';
 
 const OWPML_NAMESPACES = [
@@ -33,17 +38,20 @@ type CharStyleId = 0 | 1 | 2 | 3 | 4;
 type ParaStyleId = 0 | 1 | 2;
 // 0: Justify / standard (160%)
 // 1: Center-aligned (150%)
-// 2: Indented left-aligned (150%)
+// 2: Indented left-aligned (155%)
 
-interface HwpxLine {
-  text: string;
+interface HwpxParagraphSpec {
+  rawText: string;
   charPr?: CharStyleId;
   paraPr?: ParaStyleId;
   pageBreak?: boolean;
+  /** When false, renders rawText purely as plain text without scanning for `$...$`. */
+  parseMath?: boolean;
+  /** Optional display equation (centered native `<hp:equation>`). */
+  displayEquationLatex?: string;
 }
 
 function sanitizeXmlText(raw: string): string {
-  // Strip XML 1.0 illegal control characters while preserving tab/newline/CR
   return raw
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
     .replace(/&/g, '&amp;')
@@ -188,22 +196,342 @@ function buildHeaderXml(): string {
   );
 }
 
-function buildParagraphXml(line: HwpxLine, id: number): string {
-  const charPr = line.charPr ?? 0;
-  const paraPr = line.paraPr ?? 0;
-  const pageBreak = line.pageBreak ? '1' : '0';
-  const textNode = line.text.length > 0 ? `<hp:t>${sanitizeXmlText(line.text)}</hp:t>` : '<hp:t/>';
-
-  return `<hp:p id="${id}" paraPrIDRef="${paraPr}" styleIDRef="0" pageBreak="${pageBreak}" columnBreak="0" merged="0"><hp:run charPrIDRef="${charPr}">${textNode}</hp:run></hp:p>`;
+/**
+ * Builds a native Hancom Office Hangul Equation Editor object (`<hp:equation>`).
+ */
+function buildEquationXml(
+  latex: string,
+  eqId: number,
+  baseUnit: number,
+  maxWidth: number
+): string {
+  const script = latexToHwpScript(latex);
+  const { width, height, baseLine } = estimateEquationBox(script, baseUnit, maxWidth);
+  return (
+    `<hp:equation id="${eqId}" zOrder="0" numberingType="EQUATION" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" version="Equation Version 60" baseLine="${baseLine}" textColor="#000000" baseUnit="${baseUnit}" lineMode="CHAR" font="HYhwpEQ">` +
+    `<hp:sz width="${width}" widthRelTo="ABSOLUTE" height="${height}" heightRelTo="ABSOLUTE" protect="0"/>` +
+    `<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>` +
+    `<hp:outMargin left="56" right="56" top="0" bottom="0"/>` +
+    `<hp:shapeComment>수식입니다.</hp:shapeComment>` +
+    `<hp:script>${sanitizeXmlText(script)}</hp:script>` +
+    `</hp:equation>`
+  );
 }
 
-function buildSection0Xml(metadata: ExamMetadata, lines: HwpxLine[]): string {
+/**
+ * Builds `<hp:run>` content mixing plain `<hp:t>` nodes and native `<hp:equation>` nodes.
+ */
+function buildRichRunContent(
+  spec: HwpxParagraphSpec,
+  nextEqId: () => number,
+  maxEqWidth: number
+): string {
+  if (spec.displayEquationLatex) {
+    return `${buildEquationXml(spec.displayEquationLatex, nextEqId(), 1100, maxEqWidth)}<hp:t/>`;
+  }
+
+  if (!spec.rawText) {
+    return '<hp:t/>';
+  }
+
+  if (spec.parseMath === false) {
+    return `<hp:t>${sanitizeXmlText(spec.rawText)}</hp:t>`;
+  }
+
+  const segments = tokenizeMathSegments(spec.rawText);
+  if (segments.length === 0) return '<hp:t/>';
+
+  let xml = '';
+  let lastWasEquation = false;
+
+  for (const seg of segments) {
+    if (seg.type === 'text') {
+      if (seg.value.length > 0) {
+        xml += `<hp:t>${sanitizeXmlText(seg.value)}</hp:t>`;
+        lastWasEquation = false;
+      }
+    } else {
+      const baseUnit = seg.type === 'display-math' ? 1100 : 1000;
+      xml += buildEquationXml(seg.value, nextEqId(), baseUnit, maxEqWidth);
+      lastWasEquation = true;
+    }
+  }
+
+  if (lastWasEquation) {
+    xml += '<hp:t/>';
+  }
+  return xml || '<hp:t/>';
+}
+
+function buildParagraphXml(
+  spec: HwpxParagraphSpec,
+  paraId: number,
+  nextEqId: () => number,
+  maxEqWidth: number
+): string {
+  const charPr = spec.charPr ?? 0;
+  const paraPr = spec.paraPr ?? 0;
+  const pageBreak = spec.pageBreak ? '1' : '0';
+  const runBody = buildRichRunContent(spec, nextEqId, maxEqWidth);
+
+  return `<hp:p id="${paraId}" paraPrIDRef="${paraPr}" styleIDRef="0" pageBreak="${pageBreak}" columnBreak="0" merged="0"><hp:run charPrIDRef="${charPr}">${runBody}</hp:run></hp:p>`;
+}
+
+/**
+ * Splits a multi-line string containing `$...$` and `$$...$$` into paragraph specs so that
+ * display equations (`$$...$$`) become clean centered `<hp:equation>` paragraphs while inline
+ * equations (`$...$`) remain embedded inline inside text runs.
+ */
+function pushRichTextParagraphs(
+  target: HwpxParagraphSpec[],
+  text: string,
+  options: {
+    prefix?: string;
+    suffix?: string;
+    charPr?: CharStyleId;
+    firstLineCharPr?: CharStyleId;
+    paraPr?: ParaStyleId;
+  } = {}
+): void {
+  const { prefix = '', suffix = '', charPr = 0, firstLineCharPr, paraPr = 0 } = options;
+
+  // First split by display math blocks (`$$...$$` or `\[...\]`)
+  const blockRegex = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g;
+  const chunks: Array<{ kind: 'text' | 'display'; value: string }> = [];
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = blockRegex.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      chunks.push({ kind: 'text', value: text.slice(lastIdx, match.index) });
+    }
+    const expr = (match[1] ?? match[2] ?? '').trim();
+    if (expr) {
+      chunks.push({ kind: 'display', value: expr });
+    }
+    lastIdx = blockRegex.lastIndex;
+  }
+  if (lastIdx < text.length) {
+    chunks.push({ kind: 'text', value: text.slice(lastIdx) });
+  }
+
+  const emitted: HwpxParagraphSpec[] = [];
+
+  for (const chunk of chunks) {
+    if (chunk.kind === 'display') {
+      emitted.push({
+        rawText: '',
+        displayEquationLatex: chunk.value,
+        charPr: 0,
+        paraPr: 1,
+      });
+    } else {
+      const lines = chunk.value.split('\n');
+      for (const rawLine of lines) {
+        const trimmed = rawLine.trim();
+        if (!trimmed) continue;
+        emitted.push({
+          rawText: trimmed,
+          charPr,
+          paraPr,
+        });
+      }
+    }
+  }
+
+  if (emitted.length === 0) {
+    target.push({
+      rawText: `${prefix}${suffix}`.trim(),
+      charPr: firstLineCharPr ?? charPr,
+      paraPr,
+    });
+    return;
+  }
+
+  // Attach prefix to the first non-display paragraph (or prepend a line if first is display)
+  if (prefix) {
+    if (emitted[0].displayEquationLatex) {
+      emitted.unshift({
+        rawText: prefix.trim(),
+        charPr: firstLineCharPr ?? charPr,
+        paraPr,
+      });
+    } else {
+      emitted[0].rawText = `${prefix}${emitted[0].rawText}`;
+      if (firstLineCharPr !== undefined) emitted[0].charPr = firstLineCharPr;
+    }
+  } else if (firstLineCharPr !== undefined && !emitted[0].displayEquationLatex) {
+    emitted[0].charPr = firstLineCharPr;
+  }
+
+  // Attach suffix (e.g. `[3점]`) to the last non-display paragraph, or add a compact trailing line
+  if (suffix) {
+    const last = emitted[emitted.length - 1];
+    if (last.displayEquationLatex) {
+      emitted.push({
+        rawText: suffix.trim(),
+        charPr: 4,
+        paraPr: 0,
+        parseMath: false,
+      });
+    } else {
+      last.rawText = `${last.rawText}${suffix}`;
+    }
+  }
+
+  target.push(...emitted);
+}
+
+export function buildHwpxParagraphs(
+  metadata: ExamMetadata,
+  items: PrintableQuestion[]
+): HwpxParagraphSpec[] {
+  const paras: HwpxParagraphSpec[] = [];
+  const totalScore = items.reduce((sum, item) => sum + item.score, 0);
+
+  paras.push({
+    rawText: metadata.title || '모의평가 문제지',
+    charPr: 2,
+    paraPr: 1,
+    parseMath: false,
+  });
+  paras.push({
+    rawText: `${metadata.subject}  |  ${metadata.subtitle}`,
+    charPr: 3,
+    paraPr: 1,
+    parseMath: false,
+  });
+  paras.push({
+    rawText: `${metadata.grade} · ${metadata.date} · 출제: ${metadata.teacher} · 제한시간 ${metadata.durationMinutes}분 · 총 ${items.length}문항 (${totalScore}점)`,
+    charPr: 4,
+    paraPr: 1,
+    parseMath: false,
+  });
+  paras.push({
+    rawText: '────────────────────────────────────────',
+    charPr: 4,
+    paraPr: 1,
+    parseMath: false,
+  });
+  paras.push({ rawText: '', parseMath: false });
+
+  for (const item of items) {
+    pushRichTextParagraphs(paras, item.stem, {
+      prefix: `${item.number}. `,
+      suffix: `  [${item.score}점]`,
+      charPr: 0,
+      firstLineCharPr: 1,
+      paraPr: 0,
+    });
+
+    if (item.boxKind !== 'none' && item.boxContent.trim()) {
+      paras.push({
+        rawText: `< ${item.boxKind} >`,
+        charPr: 1,
+        paraPr: 1,
+        parseMath: false,
+      });
+      pushRichTextParagraphs(paras, item.boxContent, {
+        charPr: 0,
+        paraPr: 2,
+      });
+    }
+
+    if (item.type === 'multiple_choice' && item.choices.length > 0) {
+      const choicesJoined = item.choices
+        .map((c, idx) => `${CIRCLED_NUMBERS[idx] ?? `(${idx + 1})`} ${c}`)
+        .join('    ');
+      paras.push({
+        rawText: choicesJoined,
+        charPr: 0,
+        paraPr: 2,
+      });
+    } else {
+      paras.push({
+        rawText:
+          item.type === 'short_answer'
+            ? '[단답형]  답 : ________________________'
+            : '[서술형]  풀이 과정과 답을 서술하시오.',
+        charPr: 4,
+        paraPr: 2,
+        parseMath: false,
+      });
+    }
+
+    paras.push({ rawText: '', parseMath: false });
+  }
+
+  let insertedAnswerBreak = false;
+
+  if (metadata.showAnswerKey) {
+    paras.push({
+      rawText: '[빠른 정답표]',
+      charPr: 2,
+      paraPr: 0,
+      pageBreak: true,
+      parseMath: false,
+    });
+    insertedAnswerBreak = true;
+
+    for (const item of items) {
+      paras.push({
+        rawText: `${item.number}번  정답: ${item.answer || '-'}   (${item.score}점 · ${item.topic} · ${item.difficulty})`,
+        charPr: 0,
+        paraPr: 2,
+      });
+    }
+    paras.push({ rawText: '', parseMath: false });
+  }
+
+  if (metadata.showSolutions) {
+    paras.push({
+      rawText: '[정답 및 상세 해설]',
+      charPr: 2,
+      paraPr: 0,
+      pageBreak: !insertedAnswerBreak,
+      parseMath: false,
+    });
+
+    for (const item of items) {
+      paras.push({
+        rawText: `${item.number}번. 정답: ${item.answer || '-'}  [${item.topic} · ${item.difficulty} · ${item.score}점]`,
+        charPr: 3,
+        paraPr: 0,
+      });
+      pushRichTextParagraphs(paras, item.explanation || '해설 없음', {
+        charPr: 0,
+        paraPr: 2,
+      });
+      if (metadata.showHints && item.hint.trim()) {
+        pushRichTextParagraphs(paras, item.hint, {
+          prefix: '[힌트] ',
+          charPr: 4,
+          paraPr: 2,
+        });
+      }
+      paras.push({ rawText: '', parseMath: false });
+    }
+  }
+
+  return paras;
+}
+
+function buildSection0Xml(metadata: ExamMetadata, paras: HwpxParagraphSpec[]): string {
   const colCount = metadata.columns === 2 ? 2 : 1;
   const colGap = colCount === 2 ? 1134 : 0;
+  // Available column width in HWPUNIT: A4 width (59528) - margins (5669*2) = 48190
+  const maxEqWidth = colCount === 2 ? 22000 : 45000;
 
-  const firstLine = lines[0] ?? { text: metadata.title || '시험지', charPr: 2, paraPr: 1 };
-  const firstTextNode =
-    firstLine.text.length > 0 ? `<hp:t>${sanitizeXmlText(firstLine.text)}</hp:t>` : '<hp:t/>';
+  let eqCounter = 100001;
+  const nextEqId = () => eqCounter++;
+
+  const firstSpec = paras[0] ?? {
+    rawText: metadata.title || '시험지',
+    charPr: 2 as CharStyleId,
+    paraPr: 1 as ParaStyleId,
+    parseMath: false,
+  };
+  const firstRunBody = buildRichRunContent(firstSpec, nextEqId, maxEqWidth);
 
   const secPrXml =
     `<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0">` +
@@ -234,14 +562,14 @@ function buildSection0Xml(metadata: ExamMetadata, lines: HwpxLine[]): string {
     `</hp:secPr>`;
 
   const firstParagraphXml =
-    `<hp:p id="0" paraPrIDRef="${firstLine.paraPr ?? 1}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">` +
+    `<hp:p id="0" paraPrIDRef="${firstSpec.paraPr ?? 1}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">` +
     `<hp:run charPrIDRef="0">${secPrXml}<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="${colCount}" sameSz="1" sameGap="${colGap}"/></hp:ctrl></hp:run>` +
-    `<hp:run charPrIDRef="${firstLine.charPr ?? 2}">${firstTextNode}</hp:run>` +
+    `<hp:run charPrIDRef="${firstSpec.charPr ?? 2}">${firstRunBody}</hp:run>` +
     `</hp:p>`;
 
-  const restParagraphsXml = lines
+  const restParagraphsXml = paras
     .slice(1)
-    .map((line, idx) => buildParagraphXml(line, idx + 1))
+    .map((spec, idx) => buildParagraphXml(spec, idx + 1, nextEqId, maxEqWidth))
     .join('');
 
   return (
@@ -286,131 +614,15 @@ function buildContentHpfXml(metadata: ExamMetadata): string {
   );
 }
 
-export function buildHwpxLines(
-  metadata: ExamMetadata,
-  items: PrintableQuestion[]
-): HwpxLine[] {
-  const lines: HwpxLine[] = [];
-  const totalScore = items.reduce((sum, item) => sum + item.score, 0);
-
-  lines.push({ text: metadata.title || '모의평가 문제지', charPr: 2, paraPr: 1 });
-  lines.push({
-    text: `${metadata.subject}  |  ${metadata.subtitle}`,
-    charPr: 3,
-    paraPr: 1,
-  });
-  lines.push({
-    text: `${metadata.grade} · ${metadata.date} · 출제: ${metadata.teacher} · 제한시간 ${metadata.durationMinutes}분 · 총 ${items.length}문항 (${totalScore}점)`,
-    charPr: 4,
-    paraPr: 1,
-  });
-  lines.push({ text: '────────────────────────────────────────', charPr: 4, paraPr: 1 });
-  lines.push({ text: '' });
-
-  for (const item of items) {
-    const stemPlain = latexToPlainMath(item.stem).split('\n');
-    stemPlain.forEach((line, idx) => {
-      const prefix = idx === 0 ? `${item.number}. ` : '   ';
-      const suffix = idx === stemPlain.length - 1 ? `  [${item.score}점]` : '';
-      lines.push({
-        text: `${prefix}${line}${suffix}`,
-        charPr: idx === 0 ? 1 : 0,
-        paraPr: 0,
-      });
-    });
-
-    if (item.boxKind !== 'none' && item.boxContent.trim()) {
-      lines.push({
-        text: `< ${item.boxKind} >`,
-        charPr: 1,
-        paraPr: 1,
-      });
-      for (const boxLine of latexToPlainMath(item.boxContent).split('\n')) {
-        lines.push({ text: boxLine, charPr: 0, paraPr: 2 });
-      }
-    }
-
-    if (item.type === 'multiple_choice' && item.choices.length > 0) {
-      const choicesLine = item.choices
-        .map((c, idx) => `${CIRCLED_NUMBERS[idx] ?? `(${idx + 1})`} ${latexToPlainMath(c)}`)
-        .join('    ');
-      lines.push({ text: choicesLine, charPr: 0, paraPr: 2 });
-    } else {
-      lines.push({
-        text:
-          item.type === 'short_answer'
-            ? '[단답형]  답 : ________________________'
-            : '[서술형]  풀이 과정과 답을 서술하시오.',
-        charPr: 4,
-        paraPr: 2,
-      });
-    }
-
-    lines.push({ text: '' });
-  }
-
-  let insertedAnswerBreak = false;
-
-  if (metadata.showAnswerKey) {
-    lines.push({
-      text: '[빠른 정답표]',
-      charPr: 2,
-      paraPr: 0,
-      pageBreak: true,
-    });
-    insertedAnswerBreak = true;
-
-    for (const item of items) {
-      lines.push({
-        text: `${item.number}번  정답: ${latexToPlainMath(item.answer) || '-'}   (${item.score}점 · ${item.topic} · ${item.difficulty})`,
-        charPr: 0,
-        paraPr: 2,
-      });
-    }
-    lines.push({ text: '' });
-  }
-
-  if (metadata.showSolutions) {
-    lines.push({
-      text: '[정답 및 상세 해설]',
-      charPr: 2,
-      paraPr: 0,
-      pageBreak: !insertedAnswerBreak,
-    });
-
-    for (const item of items) {
-      lines.push({
-        text: `${item.number}번. 정답: ${latexToPlainMath(item.answer) || '-'}  [${item.topic} · ${item.difficulty} · ${item.score}점]`,
-        charPr: 3,
-        paraPr: 0,
-      });
-      for (const expLine of latexToPlainMath(item.explanation || '해설 없음').split('\n')) {
-        lines.push({ text: expLine, charPr: 0, paraPr: 2 });
-      }
-      if (metadata.showHints && item.hint.trim()) {
-        lines.push({
-          text: `[힌트] ${latexToPlainMath(item.hint)}`,
-          charPr: 4,
-          paraPr: 2,
-        });
-      }
-      lines.push({ text: '' });
-    }
-  }
-
-  return lines;
-}
-
 /**
- * Generates a Hancom Office Hangul (OWPML 1.5 / KS X 6101) compliant .hwpx ZIP archive.
- * Ensures `mimetype` is the very first uncompressed (STORE) entry and all mandatory
- * OCF / OPF / RDF / Header / Section / Settings files are present and valid.
+ * Generates a Hancom Office Hangul (OWPML 1.5 / KS X 6101) compliant .hwpx ZIP archive
+ * with native editable Hangul Equation Editor objects (`<hp:equation>`) for all LaTeX formulas.
  */
 export async function generateHwpxBuffer(
   metadata: ExamMetadata,
   items: PrintableQuestion[]
 ): Promise<Uint8Array> {
-  const lines = buildHwpxLines(metadata, items);
+  const paras = buildHwpxParagraphs(metadata, items);
 
   const versionXml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>` +
@@ -446,10 +658,11 @@ export async function generateHwpxBuffer(
     `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>` +
     `<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>`;
 
-  const previewText = lines.map((l) => l.text).join('\r\n');
+  const previewText = paras
+    .map((p) => (p.displayEquationLatex ? latexToPlainMath(p.displayEquationLatex) : latexToPlainMath(p.rawText)))
+    .join('\r\n');
 
   const zip = new JSZip();
-  // OCF Requirement: `mimetype` MUST be the very first entry, uncompressed (STORE), no folder entries
   zip.file('mimetype', 'application/hwp+zip', { compression: 'STORE', createFolders: false });
   zip.file('version.xml', versionXml, { compression: 'DEFLATE', createFolders: false });
   zip.file('settings.xml', settingsXml, { compression: 'DEFLATE', createFolders: false });
@@ -464,7 +677,7 @@ export async function generateHwpxBuffer(
     compression: 'DEFLATE',
     createFolders: false,
   });
-  zip.file('Contents/section0.xml', buildSection0Xml(metadata, lines), {
+  zip.file('Contents/section0.xml', buildSection0Xml(metadata, paras), {
     compression: 'DEFLATE',
     createFolders: false,
   });
