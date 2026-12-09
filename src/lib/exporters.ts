@@ -505,14 +505,15 @@ export async function exportExamToDocx(
 export async function exportExamToHwpx(
   metadata: ExamMetadata,
   items: PrintableQuestion[]
-): Promise<void> {
-  const bytes = await generateHwpxBuffer(metadata, items);
+): Promise<{ equationCount: number }> {
+  const { bytes, equationCount } = await generateHwpxBuffer(metadata, items);
   const arrayBuffer = bytes.buffer.slice(
     bytes.byteOffset,
     bytes.byteOffset + bytes.byteLength
   ) as ArrayBuffer;
   const blob = new Blob([arrayBuffer], { type: 'application/hwp+zip' });
   triggerDownload(blob, `${sanitizeFileBase(metadata.title)}.hwpx`);
+  return { equationCount };
 }
 
 export function exportProjectToJson(snapshot: ProjectSnapshot): void {

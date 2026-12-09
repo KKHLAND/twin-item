@@ -516,7 +516,10 @@ export function buildHwpxParagraphs(
   return paras;
 }
 
-function buildSection0Xml(metadata: ExamMetadata, paras: HwpxParagraphSpec[]): string {
+function buildSection0Xml(
+  metadata: ExamMetadata,
+  paras: HwpxParagraphSpec[]
+): { xml: string; equationCount: number } {
   const colCount = metadata.columns === 2 ? 2 : 1;
   const colGap = colCount === 2 ? 1134 : 0;
   // Available column width in HWPUNIT: A4 width (59528) - margins (5669*2) = 48190
@@ -572,13 +575,14 @@ function buildSection0Xml(metadata: ExamMetadata, paras: HwpxParagraphSpec[]): s
     .map((spec, idx) => buildParagraphXml(spec, idx + 1, nextEqId, maxEqWidth))
     .join('');
 
-  return (
+  const xml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>` +
     `<hs:sec ${OWPML_NAMESPACES}>` +
     firstParagraphXml +
     restParagraphsXml +
-    `</hs:sec>`
-  );
+    `</hs:sec>`;
+
+  return { xml, equationCount: eqCounter - 100001 };
 }
 
 function buildContentHpfXml(metadata: ExamMetadata): string {
@@ -621,8 +625,9 @@ function buildContentHpfXml(metadata: ExamMetadata): string {
 export async function generateHwpxBuffer(
   metadata: ExamMetadata,
   items: PrintableQuestion[]
-): Promise<Uint8Array> {
+): Promise<{ bytes: Uint8Array; equationCount: number }> {
   const paras = buildHwpxParagraphs(metadata, items);
+  const { xml: section0Xml, equationCount } = buildSection0Xml(metadata, paras);
 
   const versionXml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>` +
@@ -677,16 +682,18 @@ export async function generateHwpxBuffer(
     compression: 'DEFLATE',
     createFolders: false,
   });
-  zip.file('Contents/section0.xml', buildSection0Xml(metadata, paras), {
+  zip.file('Contents/section0.xml', section0Xml, {
     compression: 'DEFLATE',
     createFolders: false,
   });
   zip.file('Preview/PrvText.txt', previewText, { compression: 'DEFLATE', createFolders: false });
 
-  return zip.generateAsync({
+  const bytes = await zip.generateAsync({
     type: 'uint8array',
     compression: 'DEFLATE',
     compressionOptions: { level: 6 },
     mimeType: 'application/hwp+zip',
   });
+
+  return { bytes, equationCount };
 }

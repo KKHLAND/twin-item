@@ -67,8 +67,11 @@ export function Step4ExamExport({
   const handleHwpxExport = async () => {
     setExporting('hwpx');
     try {
-      await exportExamToHwpx(metadata, printableItems);
-      notify('한글 (.hwpx) 시험지 파일을 다운로드했습니다.', 'success');
+      const { equationCount } = await exportExamToHwpx(metadata, printableItems);
+      notify(
+        `한글 (.hwpx) 시험지 파일을 다운로드했습니다. (편집 가능 수식 개체 ${equationCount}개 포함)`,
+        'success'
+      );
     } catch (err) {
       notify(err instanceof Error ? err.message : 'HWPX 내보내기 실패', 'error');
     } finally {

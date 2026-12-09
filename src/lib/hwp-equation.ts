@@ -321,6 +321,20 @@ export function latexToHwpScript(latex: string): string {
 
   let s = latex.trim();
 
+  // 0. Piecewise functions (`\begin{cases} ... \end{cases}` -> `cases { row1 # row2 }`)
+  s = s.replace(/\\begin\{cases\}([\s\S]*?)\\end\{cases\}/g, (_m, inner: string) => {
+    const rows = inner
+      .split(/\\\\/)
+      .map((row) =>
+        row
+          .split('&')
+          .map((cell) => latexToHwpScript(cell))
+          .join(' & ')
+      )
+      .filter((r) => r.trim().length > 0);
+    return `cases { ${rows.join(' # ')} }`;
+  });
+
   // 1. Recursive structural commands
   s = replaceCommandWithArgs(s, '\\dfrac', 2, ([num, den]) => `{${num}} over {${den}}`);
   s = replaceCommandWithArgs(s, '\\tfrac', 2, ([num, den]) => `{${num}} over {${den}}`);
@@ -369,7 +383,7 @@ export function estimateEquationBox(
 ): { width: number; height: number; baseLine: number } {
   const scale = baseUnit / 1000;
   const hasOver = /\bover\b|\batop\b/.test(script);
-  const hasBigOp = /\b(int|dint|oint|sum|prod)\b/.test(script);
+  const hasBigOp = /\b(int|dint|oint|sum|prod|cases)\b/.test(script);
   const hasRoot = /\b(root|sqrt)\b/.test(script);
   const hasSupOrSub = /[\^_]/.test(script);
 
