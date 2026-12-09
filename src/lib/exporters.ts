@@ -1,6 +1,5 @@
 'use client';
 
-import JSZip from 'jszip';
 import {
   AlignmentType,
   BorderStyle,
@@ -14,6 +13,7 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
+import { generateHwpxBuffer } from '@/lib/hwpx-builder';
 import {
   CIRCLED_NUMBERS,
   type ExamMetadata,
@@ -499,190 +499,19 @@ export async function exportExamToDocx(
   triggerDownload(blob, `${sanitizeFileBase(metadata.title)}.docx`);
 }
 
-function escapeXml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-function buildHwpxParagraphXml(text: string, id: number, bold = false): string {
-  const charPrIDRef = bold ? '1' : '0';
-  return `<hp:p id="${id}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${charPrIDRef}"><hp:t>${escapeXml(text)}</hp:t></hp:run></hp:p>`;
-}
-
 /**
- * Exports a clean OWPML-compliant Hancom Hangul (.hwpx) archive containing
- * the exam header, questions, <보기> blocks, choices, answer key, and solutions.
+ * Exports a Hancom Office Hangul (OWPML 1.5 / KS X 6101) compliant .hwpx file.
  */
 export async function exportExamToHwpx(
   metadata: ExamMetadata,
   items: PrintableQuestion[]
 ): Promise<void> {
-  const lines: Array<{ text: string; bold?: boolean }> = [];
-
-  lines.push({ text: metadata.title, bold: true });
-  lines.push({
-    text: `${metadata.subject} | ${metadata.subtitle} (${metadata.grade}, ${metadata.date}, 출제: ${metadata.teacher}, 제한시간 ${metadata.durationMinutes}분)`,
-  });
-  lines.push({ text: '────────────────────────────────────────────────────────' });
-  lines.push({ text: '' });
-
-  for (const item of items) {
-    const stemPlain = latexToPlainMath(item.stem).split('\n');
-    stemPlain.forEach((line, idx) => {
-      const prefix = idx === 0 ? `${item.number}. ` : '   ';
-      const suffix = idx === stemPlain.length - 1 ? `  [${item.score}점]` : '';
-      lines.push({ text: `${prefix}${line}${suffix}`, bold: idx === 0 });
-    });
-
-    if (item.boxKind !== 'none' && item.boxContent.trim()) {
-      lines.push({ text: `  ┌────────── < ${item.boxKind} > ──────────┐`, bold: true });
-      for (const boxLine of latexToPlainMath(item.boxContent).split('\n')) {
-        lines.push({ text: `  │  ${boxLine}` });
-      }
-      lines.push({ text: '  └───────────────────────────────┘' });
-    }
-
-    if (item.type === 'multiple_choice' && item.choices.length > 0) {
-      const choicesLine = item.choices
-        .map((c, idx) => `${CIRCLED_NUMBERS[idx] ?? `(${idx + 1})`} ${latexToPlainMath(c)}`)
-        .join('    ');
-      lines.push({ text: `   ${choicesLine}` });
-    } else {
-      lines.push({
-        text:
-          item.type === 'short_answer'
-            ? '   [단답형] 답: ____________________'
-            : '   [서술형] 풀이 과정과 답을 서술하시오.',
-      });
-    }
-    lines.push({ text: '' });
-  }
-
-  if (metadata.showAnswerKey) {
-    lines.push({ text: '════════════════════════════════════════════════════════' });
-    lines.push({ text: '[빠른 정답표]', bold: true });
-    const summary = items
-      .map((item) => `${item.number}번: ${latexToPlainMath(item.answer) || '-'} (${item.score}점)`)
-      .join('   |   ');
-    lines.push({ text: summary });
-    lines.push({ text: '' });
-  }
-
-  if (metadata.showSolutions) {
-    lines.push({ text: '[정답 및 상세 해설]', bold: true });
-    for (const item of items) {
-      lines.push({
-        text: `${item.number}번. 정답: ${latexToPlainMath(item.answer) || '-'}  [${item.topic} · ${item.difficulty}]`,
-        bold: true,
-      });
-      for (const expLine of latexToPlainMath(item.explanation || '해설 없음').split('\n')) {
-        lines.push({ text: `   ${expLine}` });
-      }
-      if (metadata.showHints && item.hint.trim()) {
-        lines.push({ text: `   [힌트] ${latexToPlainMath(item.hint)}` });
-      }
-      lines.push({ text: '' });
-    }
-  }
-
-  const paragraphsXml = lines
-    .map((line, idx) => buildHwpxParagraphXml(line.text, idx + 1, Boolean(line.bold)))
-    .join('\n    ');
-
-  const sectionXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<hs:sec xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core">
-  <hp:p id="0" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">
-    <hp:run charPrIDRef="0">
-      <hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0">
-        <hp:pagePr landscape="WIDELY" width="59528" height="84188" gutterType="LEFT_ONLY">
-          <hp:margin header="4252" footer="4252" gutter="0" left="5669" right="5669" top="5669" bottom="5669"/>
-        </hp:pagePr>
-      </hp:secPr>
-      <hp:ctrl>
-        <hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="${metadata.columns}" sameSz="1" sameGap="1134"/>
-      </hp:ctrl>
-    </hp:run>
-  </hp:p>
-  ${paragraphsXml}
-</hs:sec>`;
-
-  const headerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" version="1.4" secCnt="1">
-  <hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>
-  <hh:refList>
-    <hh:fontfaces itemCnt="1">
-      <hh:fontface lang="HANGUL" fontCnt="1">
-        <hh:font id="0" face="함초롬바탕" type="TTF" isEmbedded="0"/>
-      </hh:fontface>
-    </hh:fontfaces>
-    <hh:charProperties itemCnt="2">
-      <hh:charPr id="0" height="1000" textColor="#172033" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="0">
-        <hh:fontRef hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>
-      </hh:charPr>
-      <hh:charPr id="1" height="1100" textColor="#172033" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="0">
-        <hh:fontRef hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>
-        <hh:bold/>
-      </hh:charPr>
-    </hh:charProperties>
-    <hh:paraProperties itemCnt="1">
-      <hh:paraPr id="0" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0">
-        <hh:align horizontal="JUSTIFY" vertical="BASELINE"/>
-        <hh:lineSpacing type="PERCENT" value="160" unit="HWPUNIT"/>
-      </hh:paraPr>
-    </hh:paraProperties>
-    <hh:styles itemCnt="1">
-      <hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042"/>
-    </hh:styles>
-  </hh:refList>
-</hh:head>`;
-
-  const contentHpf = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<opf:package xmlns:opf="http://www.idpf.org/2007/opf/" version="" unique-identifier="" id="">
-  <opf:metadata>
-    <opf:title>${escapeXml(metadata.title)}</opf:title>
-    <opf:language>ko</opf:language>
-  </opf:metadata>
-  <opf:manifest>
-    <opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>
-    <opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>
-  </opf:manifest>
-  <opf:spine>
-    <opf:itemref idref="header" linear="yes"/>
-    <opf:itemref idref="section0" linear="yes"/>
-  </opf:spine>
-</opf:package>`;
-
-  const containerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf">
-  <ocf:rootfiles>
-    <ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/>
-  </ocf:rootfiles>
-</ocf:container>`;
-
-  const manifestXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>`;
-
-  const versionXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" xmlVersion="1.4" application="twin-item" appVersion="1.0.0"/>`;
-
-  const zip = new JSZip();
-  zip.file('mimetype', 'application/hwp+zip', { compression: 'STORE' });
-  zip.file('version.xml', versionXml);
-  zip.file('META-INF/container.xml', containerXml);
-  zip.file('META-INF/manifest.xml', manifestXml);
-  zip.file('Contents/content.hpf', contentHpf);
-  zip.file('Contents/header.xml', headerXml);
-  zip.file('Contents/section0.xml', sectionXml);
-  zip.file('Preview/PrvText.txt', lines.map((l) => l.text).join('\n'));
-
-  const blob = await zip.generateAsync({
-    type: 'blob',
-    mimeType: 'application/hwp+zip',
-  });
+  const bytes = await generateHwpxBuffer(metadata, items);
+  const arrayBuffer = bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength
+  ) as ArrayBuffer;
+  const blob = new Blob([arrayBuffer], { type: 'application/hwp+zip' });
   triggerDownload(blob, `${sanitizeFileBase(metadata.title)}.hwpx`);
 }
 
