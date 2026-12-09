@@ -1,0 +1,34 @@
+{
+  "name": "twin-item",
+  "version": "1.0.0",
+  "private": true,
+  "description": "시험지 하나로, 쌍둥이 문제부터 해설까지 - AI Exam OCR, Editor, Twin Question Generator & Multi-format Exporter",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "copy-pdf-worker": "node scripts/copy-pdf-worker.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.5.0",
+    "docx": "^9.5.1",
+    "jszip": "^3.10.1",
+    "katex": "^0.16.22",
+    "lucide-react": "^0.544.0",
+    "next": "^15.5.4",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.13",
+    "@types/katex": "^0.16.7",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.1.13",
+    "typescript": "^5.9.2"
+  }
+}
