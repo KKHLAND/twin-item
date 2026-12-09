@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { toPreviewLatex } from '@/lib/hwp-equation';
 
 const SCORE_REGEX = /[\(\[]\s*([\d][\d\.]*)점\s*[\)\]]/;
 const CHOICE_MARKER_REGEX = /[①②③④⑤⑥⑦⑧⑨⑩]/;
@@ -28,8 +29,9 @@ function escapeHtml(raw: string): string {
 }
 
 function renderLatex(expr: string, displayMode: boolean): string {
+  const normalized = toPreviewLatex(expr.trim());
   try {
-    return katex.renderToString(expr.trim(), {
+    return katex.renderToString(normalized, {
       displayMode,
       throwOnError: false,
       strict: 'ignore',

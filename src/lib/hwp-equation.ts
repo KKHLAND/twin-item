@@ -1,21 +1,36 @@
 /**
- * Converts KaTeX / LaTeX math expressions into native Hancom Hangul Equation Script
- * (한/글 수식 편집기 스크립트) and tokenizes mixed Korean + LaTeX strings for OWPML `<hp:equation>`.
+ * Bidirectional LaTeX <-> Hancom Hangul Equation Script (한/글 수식 편집기 스크립트)
+ * and structural AST bounding-box measurer, adapted from KKHLAND/auto-typer & kordoc (MIT).
+ *
+ * Key properties for Hancom Hangul compatibility:
+ * - Uses verified Hancom keywords (`TIMES`, `LEQ`, `GEQ`, `INF`, `SMALLINTER`, `LEFT { ... RIGHT }`, etc.)
+ * - Protects unbraced superscripts/subscripts (`x^2+bx` -> `x^{2}+bx`) and reserved-word scripts (`a_{"in"}`)
+ * - Supports matrices (`pmatrix`, `bmatrix`, `vmatrix`, `cases`, `align`), chemistry (`\ce{...}`),
+ *   Roman units/chemical formulas (`\mathrm{H_2O}` -> `rm {H _{2}O} it`), and Korean `\text{...}`
+ * - Recursively measures equation AST `{ w, up, dn }` in em units because Hancom Hangul does not
+ *   recalculate `<hp:sz>` / `baseLine` on file open until the user double-clicks the equation.
  */
+import { hmlToLatex, latexLikeToEqEdit } from '@/vendor/kordoc/equation';
 
 export type MathSegment =
   | { type: 'text'; value: string }
   | { type: 'inline-math'; value: string }
   | { type: 'display-math'; value: string };
 
+/** Returns true if the expression contains LaTeX backslash commands. */
+export function isLatex(s: string): boolean {
+  return /\\(?:[A-Za-z]+|[{}|,;:!%#&$ ])/.test(String(s ?? ''));
+}
+
 /**
- * Splits text containing `$...$`, `$$...$$`, `\(...\)`, or `\[...\]` into ordered segments.
+ * Splits text containing `$$...$$`, `\[...\]`, `$...$`, or `\(...\)` into ordered segments.
+ * Uses Pandoc-style inline `$` boundary rules so currency like `$40 ② $50` is not misparsed as math.
  */
 export function tokenizeMathSegments(input: string): MathSegment[] {
   if (!input) return [];
 
   const tokenRegex =
-    /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^\$\n]+?)\$|\\\(([\s\S]+?)\\\)/g;
+    /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$(?=\S)([^$\n]*?\S)\$(?!\d)|\$(\S)\$(?!\d)|\\\(([\s\S]+?)\\\)/g;
 
   const segments: MathSegment[] = [];
   let lastIndex = 0;
@@ -27,7 +42,7 @@ export function tokenizeMathSegments(input: string): MathSegment[] {
     }
 
     const displayExpr = match[1] ?? match[2];
-    const inlineExpr = match[3] ?? match[4];
+    const inlineExpr = match[3] ?? match[4] ?? match[5];
 
     if (displayExpr !== undefined) {
       segments.push({ type: 'display-math', value: displayExpr.trim() });
@@ -45,19 +60,63 @@ export function tokenizeMathSegments(input: string): MathSegment[] {
   return segments;
 }
 
-/**
- * Reads a balanced `{ ... }` or `[ ... ]` group starting at `startIndex`.
- */
-function readBalancedGroup(
-  src: string,
-  startIndex: number,
-  openChar: '{' | '[',
-  closeChar: '}' | ']'
-): { content: string; endIndex: number } | null {
+/** Chemical formula `\ce{...}` (mhchem) -> Roman + sub/superscript LaTeX */
+function ceToLatex(body: string): string {
+  return String(body)
+    .replace(/<=>|<->|⇌/g, ' \\rightleftharpoons ')
+    .replace(/->|→/g, ' \\rightarrow ')
+    .replace(/<-/g, ' \\leftarrow ')
+    .split(/(\s+|\\[A-Za-z]+)/)
+    .map((t) => {
+      if (!t.trim() || t.startsWith('\\') || /^[+=]$/.test(t)) return t;
+      const m = /^(\d*)(.*?)(\^?\{?[0-9]*[+-]\}?)?$/.exec(t);
+      if (!m) return t;
+      const coef = m[1];
+      const core = m[2].replace(/([A-Za-z)\]])(\d+)/g, '$1_{$2}');
+      const charge = m[3] ? `^{${m[3].replace(/[\^{}]/g, '')}}` : '';
+      return `${coef}\\mathrm{${core}${charge}}`;
+    })
+    .join('');
+}
+
+/** Normalizes LaTeX macros for both kordoc HWP conversion and KaTeX preview. */
+export function tidyLatex(s: string): string {
+  let t = String(s ?? '');
+  t = t.replace(/\\ce\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, (_, b: string) => ceToLatex(b));
+  return t
+    .replace(/\\[dt]frac\b/g, '\\frac')
+    .replace(/\\(?:displaystyle|textstyle|scriptstyle|limits|nolimits)\b/g, '')
+    .replace(/\\(?:big|Big|bigg|Bigg)[lr]?\b/g, '')
+    .replace(/\\operatorname\b/g, '\\mathrm')
+    .replace(/\\(?:mathbf|boldsymbol|bm|mathit|mathsf|mathbb|mathcal)\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\degree\b/g, '^{\\circ}');
+}
+
+/** Symbols absent from Hancom equation keywords -> literal Unicode or stacked form. */
+const HWP_CHARS: Record<string, string> = {
+  parallel: '∥',
+  nparallel: '∦',
+  rightleftharpoons: '~{->} atop {<-}~',
+  leftrightharpoons: '~{<-} atop {->}~',
+  square: '□',
+  blacksquare: '■',
+  checkmark: '✓',
+  ell: 'ℓ',
+  hbar: 'ℏ',
+  angstrom: 'Å',
+  mho: '℧',
+  lt: '<',
+  gt: '>',
+  mid: '|',
+  vert: '|',
+  lvert: '|',
+  rvert: '|',
+};
+
+function readBalancedBraces(src: string, startIndex: number): { content: string; endIndex: number } | null {
   let i = startIndex;
   while (i < src.length && /\s/.test(src[i])) i++;
-  if (src[i] !== openChar) return null;
-
+  if (src[i] !== '{') return null;
   let depth = 0;
   const contentStart = i + 1;
   for (; i < src.length; i++) {
@@ -66,357 +125,346 @@ function readBalancedGroup(
       i += 1;
       continue;
     }
-    if (ch === openChar) depth += 1;
-    else if (ch === closeChar) {
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
       depth -= 1;
-      if (depth === 0) {
-        return { content: src.slice(contentStart, i), endIndex: i + 1 };
-      }
+      if (depth === 0) return { content: src.slice(contentStart, i), endIndex: i + 1 };
     }
   }
   return null;
 }
 
 /**
- * Reads either a `{...}` group or a single token (for shorthand like `\frac12` or `\sqrt2`).
+ * Translates a LaTeX or Hangul equation expression (without outer `$`) into
+ * canonical Hancom Hangul Equation Editor script (`<hp:script>`).
  */
-function readLatexArg(src: string, startIndex: number): { content: string; endIndex: number } | null {
-  let i = startIndex;
-  while (i < src.length && /\s/.test(src[i])) i++;
-  if (i >= src.length) return null;
-  if (src[i] === '{') {
-    return readBalancedGroup(src, i, '{', '}');
-  }
-  if (src[i] === '\\') {
-    let j = i + 1;
-    while (j < src.length && /[a-zA-Z]/.test(src[j])) j++;
-    return { content: src.slice(i, j), endIndex: j };
-  }
-  return { content: src[i], endIndex: i + 1 };
-}
+export function latexToHwpScript(script: string): string {
+  const s = String(script ?? '').trim();
+  if (!s) return '';
 
-function replaceCommandWithArgs(
-  src: string,
-  cmd: string,
-  argCount: 1 | 2,
-  formatter: (args: string[]) => string
-): string {
-  let out = '';
-  let i = 0;
-
-  while (i < src.length) {
-    const idx = src.indexOf(cmd, i);
-    if (idx === -1) {
-      out += src.slice(i);
-      break;
-    }
-
-    // Ensure full command match (not a prefix of a longer command)
-    const afterCmd = idx + cmd.length;
-    if (afterCmd < src.length && /[a-zA-Z]/.test(src[afterCmd])) {
-      out += src.slice(i, afterCmd);
-      i = afterCmd;
-      continue;
-    }
-
-    out += src.slice(i, idx);
-    let cursor = afterCmd;
-    const args: string[] = [];
-    let ok = true;
-
-    for (let a = 0; a < argCount; a++) {
-      const parsed = readLatexArg(src, cursor);
-      if (!parsed) {
-        ok = false;
-        break;
-      }
-      args.push(parsed.content);
-      cursor = parsed.endIndex;
-    }
-
-    if (ok) {
-      out += formatter(args.map((arg) => latexToHwpScript(arg)));
-      i = cursor;
-    } else {
-      out += cmd;
-      i = afterCmd;
-    }
+  if (!isLatex(s)) {
+    // Native Hangul equation script or command-free short math (e.g. `ax^2+bx+c=0`).
+    // Hangul groups unspaced chars after ^/_ unless braced, so wrap single tokens safely.
+    return s
+      .replace(/\\/g, '')
+      .replace(/([_^])\s*(\d+(?:\.\d+)?|[A-Za-z]|[^\s{\d])/g, '$1{$2}')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
-  return out;
-}
+  let t = tidyLatex(s)
+    .replace(/\\quad\b/g, '\\;\\;')
+    .replace(/\\qquad\b/g, '\\;\\;\\;\\;')
+    .replace(/\\%/g, '%')
+    .replace(/\\perp\b/g, '\\bot')
+    .replace(/\\varnothing\b/g, '\\emptyset')
+    .replace(/\\([A-Za-z]+)/g, (all, name: string) => (HWP_CHARS[name] ? ` ${HWP_CHARS[name]} ` : all));
 
-function replaceSqrt(src: string): string {
-  let out = '';
-  let i = 0;
-  const cmd = '\\sqrt';
+  // Protect `\binom{n}{r}` via placeholder -> `LEFT ( {n} atop {r} RIGHT )`
+  const keep: string[] = [];
+  const pushPlaceholder = (hwpFragment: string) => {
+    const idx = keep.length;
+    keep.push(hwpFragment);
+    return ` QQKEEP${idx}Z `;
+  };
 
-  while (i < src.length) {
-    const idx = src.indexOf(cmd, i);
-    if (idx === -1) {
-      out += src.slice(i);
-      break;
-    }
-    const afterCmd = idx + cmd.length;
-    if (afterCmd < src.length && /[a-zA-Z]/.test(src[afterCmd])) {
-      out += src.slice(i, afterCmd);
-      i = afterCmd;
-      continue;
-    }
-
-    out += src.slice(i, idx);
-    let cursor = afterCmd;
-
-    // Optional [n] index for n-th root: `\sqrt[3]{2}` -> `root {3} of {2}`
-    const optIndex = readBalancedGroup(src, cursor, '[', ']');
-    if (optIndex) {
-      cursor = optIndex.endIndex;
-    }
-    const body = readLatexArg(src, cursor);
-    if (body) {
-      const convertedBody = latexToHwpScript(body.content);
-      if (optIndex) {
-        const convertedIdx = latexToHwpScript(optIndex.content);
-        out += `root {${convertedIdx}} of {${convertedBody}}`;
-      } else {
-        out += `sqrt {${convertedBody}}`;
-      }
-      i = body.endIndex;
-    } else {
-      out += 'sqrt ';
-      i = afterCmd;
-    }
+  while (t.includes('\\binom')) {
+    const idx = t.indexOf('\\binom');
+    const a1 = readBalancedBraces(t, idx + 6);
+    const a2 = a1 ? readBalancedBraces(t, a1.endIndex) : null;
+    if (!a1 || !a2) break;
+    const hwpBinom = `LEFT ( {${latexToHwpScript(a1.content)}} atop {${latexToHwpScript(a2.content)}} RIGHT )`;
+    t = t.slice(0, idx) + pushPlaceholder(hwpBinom) + t.slice(a2.endIndex);
   }
 
-  return out;
-}
+  // Literal set braces `\{ \}` -> `LEFT { ... RIGHT }`
+  t = t.replace(/(\\left|\\right)?\\([{}])/g, (all, lr: string | undefined, b: string) =>
+    lr ? all : b === '{' ? '\\left\\{' : '\\right\\}'
+  );
 
-const SYMBOL_MAP: Array<[RegExp, string]> = [
-  // Left/right stretchy delimiters
-  [/\\left\s*\\\{/g, 'LEFT lbrace '],
-  [/\\right\s*\\\}/g, ' RIGHT rbrace'],
-  [/\\left\s*\(/g, 'LEFT ( '],
-  [/\\right\s*\)/g, ' RIGHT )'],
-  [/\\left\s*\[/g, 'LEFT [ '],
-  [/\\right\s*\]/g, ' RIGHT ]'],
-  [/\\left\s*\|/g, 'LEFT | '],
-  [/\\right\s*\|/g, ' RIGHT |'],
-  [/\\left\s*\./g, 'LEFT . '],
-  [/\\right\s*\./g, ' RIGHT .'],
-  [/\\\{/g, ' lbrace '],
-  [/\\\}/g, ' rbrace '],
-  [/\\mid\b/g, ' | '],
-
-  // Calculus / Big operators / Functions
-  [/\\iint\b/g, 'dint '],
-  [/\\oint\b/g, 'oint '],
-  [/\\int\b/g, 'int '],
-  [/\\sum\b/g, 'sum '],
-  [/\\prod\b/g, 'prod '],
-  [/\\lim\b/g, 'lim '],
-  [/\\log\b/g, 'log '],
-  [/\\ln\b/g, 'ln '],
-  [/\\sin\b/g, 'sin '],
-  [/\\cos\b/g, 'cos '],
-  [/\\tan\b/g, 'tan '],
-  [/\\sec\b/g, 'sec '],
-  [/\\csc\b/g, 'csc '],
-  [/\\cot\b/g, 'cot '],
-  [/\\max\b/g, 'max '],
-  [/\\min\b/g, 'min '],
-  [/\\exp\b/g, 'exp '],
-
-  // Binary operators & relations
-  [/\\times\b/g, ' times '],
-  [/\\cdot\b/g, ' cdot '],
-  [/\\cdots\b/g, ' cdots '],
-  [/\\ldots\b/g, ' ldots '],
-  [/\\dots\b/g, ' ldots '],
-  [/\\div\b/g, ' div '],
-  [/\\pm\b/g, ' +- '],
-  [/\\mp\b/g, ' -+ '],
-  [/\\leq\b|\\le\b/g, ' le '],
-  [/\\geq\b|\\ge\b/g, ' ge '],
-  [/\\neq\b|\\ne\b/g, ' != '],
-  [/\\approx\b/g, ' approx '],
-  [/\\equiv\b/g, ' equiv '],
-  [/\\sim\b/g, ' sim '],
-  [/\\propto\b/g, ' prop '],
-  [/\\infty\b/g, ' inf '],
-  [/\\to\b|\\rightarrow\b/g, ' -> '],
-  [/\\leftarrow\b/g, ' <- '],
-  [/\\leftrightarrow\b/g, ' <-> '],
-  [/\\Rightarrow\b/g, ' RARROW '],
-  [/\\Leftarrow\b/g, ' LARROW '],
-  [/\\Leftrightarrow\b/g, ' LRARROW '],
-  [/\\in\b/g, ' in '],
-  [/\\notin\b/g, ' notin '],
-  [/\\subseteq\b/g, ' subseteq '],
-  [/\\subset\b/g, ' subset '],
-  [/\\supseteq\b/g, ' supseteq '],
-  [/\\supset\b/g, ' supset '],
-  [/\\cup\b/g, ' cup '],
-  [/\\cap\b/g, ' cap '],
-  [/\\emptyset\b|\\varnothing\b/g, ' emptyset '],
-  [/\\forall\b/g, ' forall '],
-  [/\\exists\b/g, ' exists '],
-  [/\\therefore\b/g, ' therefore '],
-  [/\\because\b/g, ' because '],
-  [/\\angle\b/g, ' angle '],
-  [/\\triangle\b/g, ' TRIANGLE '],
-  [/\\perp\b/g, ' bot '],
-  [/\\parallel\b/g, ' // '],
-  [/\\circ\b/g, ' deg '],
-  [/\\partial\b/g, ' partial '],
-
-  // Greek letters
-  [/\\alpha\b/g, ' alpha '],
-  [/\\beta\b/g, ' beta '],
-  [/\\gamma\b/g, ' gamma '],
-  [/\\delta\b/g, ' delta '],
-  [/\\varepsilon\b|\\epsilon\b/g, ' epsilon '],
-  [/\\zeta\b/g, ' zeta '],
-  [/\\eta\b/g, ' eta '],
-  [/\\theta\b/g, ' theta '],
-  [/\\iota\b/g, ' iota '],
-  [/\\kappa\b/g, ' kappa '],
-  [/\\lambda\b/g, ' lambda '],
-  [/\\mu\b/g, ' mu '],
-  [/\\nu\b/g, ' nu '],
-  [/\\xi\b/g, ' xi '],
-  [/\\pi\b/g, ' pi '],
-  [/\\rho\b/g, ' rho '],
-  [/\\sigma\b/g, ' sigma '],
-  [/\\tau\b/g, ' tau '],
-  [/\\upsilon\b/g, ' upsilon '],
-  [/\\varphi\b|\\phi\b/g, ' phi '],
-  [/\\chi\b/g, ' chi '],
-  [/\\psi\b/g, ' psi '],
-  [/\\omega\b/g, ' omega '],
-  [/\\Gamma\b/g, ' GAMMA '],
-  [/\\Delta\b/g, ' DELTA '],
-  [/\\Theta\b/g, ' THETA '],
-  [/\\Lambda\b/g, ' LAMBDA '],
-  [/\\Xi\b/g, ' XI '],
-  [/\\Pi\b/g, ' PI '],
-  [/\\Sigma\b/g, ' SIGMA '],
-  [/\\Phi\b/g, ' PHI '],
-  [/\\Psi\b/g, ' PSI '],
-  [/\\Omega\b/g, ' OMEGA '],
-
-  // Spacing commands
-  [/\\qquad\b/g, ' ~~~~ '],
-  [/\\quad\b/g, ' ~~ '],
-  [/\\;|\\:/g, ' ~ '],
-  [/\\,/g, ' ` '],
-  [/\\!/g, ''],
-  [/\\displaystyle\b|\\textstyle\b/g, ''],
-];
-
-/**
- * Translates a single LaTeX math expression (without outer `$`) to Hancom Hangul Equation Script.
- */
-export function latexToHwpScript(latex: string): string {
-  if (!latex) return '';
-
-  let s = latex.trim();
-
-  // 0. Piecewise functions (`\begin{cases} ... \end{cases}` -> `cases { row1 # row2 }`)
-  s = s.replace(/\\begin\{cases\}([\s\S]*?)\\end\{cases\}/g, (_m, inner: string) => {
-    const rows = inner
-      .split(/\\\\/)
-      .map((row) =>
-        row
-          .split('&')
-          .map((cell) => latexToHwpScript(cell))
-          .join(' & ')
-      )
-      .filter((r) => r.trim().length > 0);
-    return `cases { ${rows.join(' # ')} }`;
+  // Roman text with sub/superscripts (`\mathrm{H_2O}`, `\mathrm{A}`, `10\,\mathrm{m/s}`) -> `rm {...} it`
+  // Keep Korean words / multi-word phrases as quoted text (`"넓이"`)
+  t = t.replace(/\\(?:mathrm|textrm|text|rm)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, (all, body: string) => {
+    if (/[^A-Za-z0-9.,:;/+\-−()'_^{}\s]/.test(body) || /\S\s+\S/.test(body.trim())) return all;
+    return pushPlaceholder(`rm {${latexLikeToEqEdit(body)}} it`);
   });
 
-  // 1. Recursive structural commands
-  s = replaceCommandWithArgs(s, '\\dfrac', 2, ([num, den]) => `{${num}} over {${den}}`);
-  s = replaceCommandWithArgs(s, '\\tfrac', 2, ([num, den]) => `{${num}} over {${den}}`);
-  s = replaceCommandWithArgs(s, '\\frac', 2, ([num, den]) => `{${num}} over {${den}}`);
-  s = replaceCommandWithArgs(
-    s,
-    '\\binom',
-    2,
-    ([n, r]) => `LEFT ( {${n}} atop {${r}} RIGHT )`
-  );
-  s = replaceSqrt(s);
-  s = replaceCommandWithArgs(s, '\\overline', 1, ([body]) => `bar {${body}}`);
-  s = replaceCommandWithArgs(s, '\\bar', 1, ([body]) => `bar {${body}}`);
-  s = replaceCommandWithArgs(s, '\\hat', 1, ([body]) => `hat {${body}}`);
-  s = replaceCommandWithArgs(s, '\\vec', 1, ([body]) => `vec {${body}}`);
-  s = replaceCommandWithArgs(s, '\\dot', 1, ([body]) => `dot {${body}}`);
-  s = replaceCommandWithArgs(s, '\\text', 1, ([body]) => `"${body.replace(/"/g, '')}"`);
-  s = replaceCommandWithArgs(s, '\\mathrm', 1, ([body]) => `rm {${body}}`);
-  s = replaceCommandWithArgs(s, '\\mathbf', 1, ([body]) => `bold {${body}}`);
-  s = replaceCommandWithArgs(s, '\\mathbb', 1, ([body]) => `rm {${body}}`);
+  let out = latexLikeToEqEdit(t);
+  out = out.replace(/QQKEEP(\d+)Z/g, (_, idx: string) => keep[Number(idx)] ?? '');
 
-  // 2. Derivatives / primes (confirmed in Hancom-saved fixture: `f prime (x)`)
-  s = s.replace(/''/g, ' dprime ');
-  s = s.replace(/'/g, ' prime ');
+  // Ensure no stray backslashes remain (Hangul equation script never uses backslashes)
+  out = out.replace(/\\([A-Za-z]+)/g, '$1').replace(/\\/g, '');
 
-  // 3. Symbols & commands
-  for (const [pattern, replacement] of SYMBOL_MAP) {
-    s = s.replace(pattern, replacement);
-  }
-
-  // Strip any leftover unrecognized backslashes (keep the command word safely)
-  s = s.replace(/\\([a-zA-Z]+)/g, '$1');
-
-  // Normalize extra whitespace
-  return s.replace(/\s+/g, ' ').trim();
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 /**
- * Estimates initial HWPUNIT bounding box (`width`, `height`, `baseLine`) for an `<hp:equation>`.
- * Hancom Hangul uses these metrics for initial display and recalculates exact bounds on edit.
+ * Converts either LaTeX or Hangul equation script into KaTeX-ready LaTeX for web preview.
+ */
+export function toPreviewLatex(script: string): string {
+  const s = String(script ?? '').trim();
+  if (!s) return '';
+  if (isLatex(s)) return tidyLatex(s);
+  const pre = s.replace(/\b(le|leq|ge|geq|neq|ne)\b/g, (w) => {
+    const map: Record<string, string> = {
+      le: 'LEQ',
+      leq: 'LEQ',
+      ge: 'GEQ',
+      geq: 'GEQ',
+      neq: '!=',
+      ne: '!=',
+    };
+    return map[w] ?? w;
+  });
+  return hmlToLatex(pre)
+    .replace(/(^|[\s{])rm(?=\s)/g, '$1\\rm')
+    .replace(/(^|[\s{])it(?=\s|$)/g, '$1\\it');
+}
+
+// ───────────── Structural Equation Box Measurer (from auto-typer) ─────────────
+
+interface EqMetrics {
+  w: number;
+  up: number;
+  dn: number;
+  big?: boolean;
+}
+
+const ROW = { up: 0.86, dn: 0.35 };
+const BIG_OPS = new Set([
+  'sum',
+  'prod',
+  'coprod',
+  'int',
+  'oint',
+  'dint',
+  'tint',
+  'odint',
+  'otint',
+  'lim',
+  'Lim',
+  'INTER',
+  'UNION',
+  'SMALLSUM',
+  'SMALLPROD',
+  'BIGCUP',
+  'BIGCAP',
+]);
+const STACKED = new Set(['sum', 'prod', 'coprod', 'lim', 'Lim', 'INTER', 'UNION', 'BIGCUP', 'BIGCAP']);
+const ACCENTS = new Set(['vec', 'bar', 'hat', 'dot', 'ddot', 'tilde', 'under', 'dyad', 'acute', 'grave', 'check', 'arch']);
+const MATRICES = new Set(['matrix', 'pmatrix', 'bmatrix', 'dmatrix', 'cases', 'eqalign']);
+const FONT = new Set(['rm', 'it', 'bold']);
+const FUNCS =
+  /^(sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|log|ln|exp|det|gcd|mod|max|min|arg|deg|lim)$/;
+const OPS =
+  /^(TIMES|times|DIV|LEQ|GEQ|le|ge|leq|geq|ne|neq|APPROX|SIM|SIMEQ|CONG|EQUIV|PROPTO|IN|NOTIN|SUBSET|SUPERSET|SUBSETEQ|SUPSETEQ|CUP|SMALLINTER|BOT|THEREFORE|BECAUSE|RARROW|LARROW|LRARROW|larrow|rarrow|uparrow|downarrow|OPLUS|OTIMES|CDOT|cdot|CIRC|AST|BULLET|FORALL|EXIST)$/;
+const SYMBOL_WORDS =
+  /^(alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega|GAMMA|DELTA|THETA|LAMBDA|XI|PI|SIGMA|UPSILON|PHI|PSI|OMEGA|INF|CDOTS|LDOTS|VDOTS|DDOTS|ANGLE|TRIANGLE|DEG|CIRC|EMPTYSET|NABLA|Partial|prime|dprime|AST|BULLET)$/;
+
+function tokenizeHwp(s: string): string[] {
+  const out: string[] = [];
+  const re = /"[^"]*"|[A-Za-z]+|\d+(?:\.\d+)?|->|<-|<=|>=|!=|==|\+-|-\+|\S/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) out.push(m[0]);
+  return out;
+}
+
+function charW(ch: string): number {
+  if (/[가-힣ㄱ-ㅎ\u4E00-\u9FFF]/.test(ch)) return 1.0;
+  if (/[A-Z]/.test(ch)) return 0.74;
+  if (/[a-z]/.test(ch)) return 0.58;
+  if (/\d/.test(ch)) return 0.55;
+  if (/[⇌⇋]/.test(ch)) return 1.6;
+  if (/[+\-=<>±×÷→←∥≤≥≠]/.test(ch)) return 1.15;
+  if (/[()[\]|]/.test(ch)) return 0.42;
+  if (/[,.;:'!]/.test(ch)) return 0.35;
+  return 0.66;
+}
+
+const makeBox = (w: number, up = ROW.up, dn = ROW.dn): EqMetrics => ({ w, up, dn });
+const boxHeight = (b: EqMetrics): number => b.up + b.dn;
+
+/**
+ * Recursively measures a Hancom Hangul Equation Script string and returns
+ * `{ w, up, dn }` in `em` units relative to the equation baseline.
+ */
+export function measureEquation(script: string): { w: number; up: number; dn: number } {
+  const toks = tokenizeHwp(String(script ?? ''));
+  let i = 0;
+
+  const operand = (): EqMetrics => {
+    if (toks[i] === '{') {
+      i++;
+      const b = seq('}');
+      i++;
+      return b;
+    }
+    return atom();
+  };
+
+  const grid = (): EqMetrics => {
+    if (toks[i] !== '{') return makeBox(1);
+    i++;
+    const rows: string[][][] = [[[]]];
+    let depth = 0;
+    for (; i < toks.length; i++) {
+      const t = toks[i];
+      if (t === '{') depth++;
+      if (t === '}') {
+        if (!depth) break;
+        depth--;
+      }
+      if (!depth && t === '#') {
+        rows.push([[]]);
+        continue;
+      }
+      if (!depth && t === '&') {
+        rows[rows.length - 1].push([]);
+        continue;
+      }
+      rows[rows.length - 1][rows[rows.length - 1].length - 1].push(t);
+    }
+    i++;
+    const cells = rows.map((r) => r.map((c) => measureEquation(c.join(' '))));
+    const cols = Math.max(1, ...cells.map((r) => r.length));
+    const colW = Array.from({ length: cols }, (_, k) =>
+      Math.max(0, ...cells.map((r) => r[k]?.w ?? 0))
+    );
+    const rowH = cells.map((r) => Math.max(...r.map(boxHeight)));
+    const H = rowH.reduce((a, b) => a + b, 0) + 0.25 * (rows.length - 1);
+    return makeBox(
+      colW.reduce((a, b) => a + b, 0) + 0.9 * (cols - 1),
+      H / 2 + 0.3,
+      H / 2 - 0.3 + 0.05
+    );
+  };
+
+  function atom(): EqMetrics {
+    const t = toks[i++];
+    if (t == null) return makeBox(0, 0, 0);
+    if (t.startsWith('"')) {
+      return makeBox([...t.slice(1, -1)].reduce((a, c) => a + charW(c), 0));
+    }
+    if (t === '`') return makeBox(0.17, 0, 0);
+    if (t === '~') return makeBox(0.33, 0, 0);
+    if (t === 'rm' && toks[i] === '{') {
+      const x = operand();
+      return makeBox(x.w * 0.86, x.up, x.dn);
+    }
+    if (FONT.has(t)) return makeBox(0, 0, 0);
+    if (t === 'LEFT' || t === 'RIGHT') {
+      i++; // delimiter token
+      return makeBox(0.4, 0, 0);
+    }
+    if (t === 'sqrt') {
+      const x = operand();
+      return makeBox(x.w + 0.85, x.up + 0.2, x.dn);
+    }
+    if (t === 'root') {
+      const n = operand();
+      if (toks[i] === 'of') i++;
+      const x = operand();
+      return makeBox(
+        x.w + 0.85 + Math.max(0, n.w * 0.6 - 0.4),
+        Math.max(x.up + 0.2, 0.45 + boxHeight(n) * 0.6),
+        x.dn
+      );
+    }
+    if (ACCENTS.has(t)) {
+      const x = operand();
+      return makeBox(x.w, x.up + 0.3, x.dn);
+    }
+    if (MATRICES.has(t)) {
+      const g = grid();
+      const extra = t === 'matrix' || t === 'eqalign' ? 0 : t === 'cases' ? 0.6 : 0.8;
+      return makeBox(g.w + extra, g.up, g.dn);
+    }
+    if (BIG_OPS.has(t)) {
+      return {
+        ...makeBox(t === 'lim' || t === 'Lim' ? 1.1 : 1.15, 1.0, 0.45),
+        big: STACKED.has(t),
+      };
+    }
+    if (FUNCS.test(t)) return makeBox(t.length * 0.5 + 0.15);
+    if (OPS.test(t) || /^(->|<-|<=|>=|!=|==|\+-|-\+)$/.test(t)) return makeBox(1.2);
+    if (SYMBOL_WORDS.test(t)) return makeBox(t === 'CDOTS' || t === 'LDOTS' ? 1.1 : 0.72);
+    if (t === '{') {
+      i--;
+      return operand();
+    }
+    return makeBox([...t].reduce((a, c) => a + charW(c), 0));
+  }
+
+  function seq(end: string | null): EqMetrics {
+    const items: EqMetrics[] = [];
+    while (i < toks.length && toks[i] !== end) {
+      const t = toks[i];
+      if (t === '}') break;
+      if ((t === 'over' || t === 'atop') && items.length) {
+        i++;
+        const num = items.pop()!;
+        const den = operand();
+        items.push(
+          makeBox(
+            Math.max(num.w, den.w) + 0.3,
+            0.3 + 0.12 + boxHeight(num),
+            boxHeight(den) + 0.12 - 0.3
+          )
+        );
+        continue;
+      }
+      if ((t === '^' || t === '_') && items.length) {
+        i++;
+        const s = operand();
+        const b = items[items.length - 1];
+        const sh = boxHeight(s) * 0.7;
+        if (b.big) {
+          b.w = Math.max(b.w, s.w * 0.7);
+          if (t === '^') b.up += sh + 0.1;
+          else b.dn += sh + 0.1;
+        } else {
+          b.w += s.w * 0.7 + 0.05;
+          if (t === '^') b.up = Math.max(b.up, 0.4 + s.up * 0.7);
+          else b.dn = Math.max(b.dn, 0.22 + s.dn * 0.7);
+        }
+        continue;
+      }
+      if (t === '#' && end == null) {
+        i++;
+        const rest = seq(end);
+        const cur = join(items);
+        return makeBox(Math.max(cur.w, rest.w), cur.up, cur.dn + 0.25 + boxHeight(rest));
+      }
+      items.push(atom());
+    }
+    return join(items);
+  }
+
+  const join = (items: EqMetrics[]): EqMetrics =>
+    items.length
+      ? items.reduce(
+          (a, b) => makeBox(a.w + b.w, Math.max(a.up, b.up), Math.max(a.dn, b.dn)),
+          makeBox(0, ROW.up, ROW.dn)
+        )
+      : makeBox(0.5);
+
+  const b = seq(null);
+  return { w: Math.max(0.6, b.w * 1.1 + 0.2), up: b.up, dn: b.dn };
+}
+
+/**
+ * Estimates exact HWPUNIT bounding box (`width`, `height`, `baseLine`) for `<hp:equation>`
+ * using structural AST measurement (`measureEquation`).
  */
 export function estimateEquationBox(
   script: string,
   baseUnit = 1000,
   maxWidth = 22000
 ): { width: number; height: number; baseLine: number } {
-  const scale = baseUnit / 1000;
-  const hasOver = /\bover\b|\batop\b/.test(script);
-  const hasBigOp = /\b(int|dint|oint|sum|prod|cases)\b/.test(script);
-  const hasRoot = /\b(root|sqrt)\b/.test(script);
-  const hasSupOrSub = /[\^_]/.test(script);
-
-  // Approximate visual glyph width by removing HWP layout keywords and grouping braces
-  const visible = script
-    .replace(
-      /\b(LEFT|RIGHT|over|atop|root|of|sqrt|lbrace|rbrace|prime|dprime|times|cdot|div|le|ge|inf|rm|bold|bar|hat|vec|dot|RARROW|LARROW|LRARROW|int|sum|prod|lim|log|ln|sin|cos|tan)\b/g,
-      'XX'
-    )
-    .replace(/[{}~`]/g, '')
-    .replace(/\s+/g, '');
-
-  const glyphUnits = Math.max(1, visible.length);
-  let width = Math.round((glyphUnits * 480 + 320) * scale);
-  if (hasOver) {
-    // Fractions stack numerator & denominator vertically, so shrink horizontal estimate slightly
-    width = Math.round(width * 0.78);
-  }
-  width = Math.max(680, Math.min(maxWidth, width));
-
-  let height = Math.round(1100 * scale);
-  let baseLine = 85;
-
-  if (hasOver || hasBigOp) {
-    height = Math.round(2350 * scale);
-    baseLine = 68;
-  } else if (hasRoot) {
-    height = Math.round(1350 * scale);
-    baseLine = 85;
-  } else if (hasSupOrSub) {
-    height = Math.round(1250 * scale);
-    baseLine = 82;
-  }
-
+  const m = measureEquation(script);
+  const totalH = Math.max(0.5, m.up + m.dn);
+  const width = Math.max(500, Math.min(maxWidth, Math.round(m.w * baseUnit)));
+  const height = Math.max(850, Math.round(totalH * baseUnit));
+  const baseLine = Math.max(15, Math.min(95, Math.round((m.up / totalH) * 100)));
   return { width, height, baseLine };
 }
