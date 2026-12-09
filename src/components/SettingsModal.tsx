@@ -240,7 +240,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
-              <ol className="mt-3 space-y-1.5 pl-4 text-xs leading-relaxed text-[#334155] list-decimal">
+              <ol className="mt-3 space-y-1.5 pl-4 text-[13.5px] leading-relaxed text-[#334155] list-decimal">
                 <li>
                   위 버튼을 눌러{' '}
                   <a
@@ -382,7 +382,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                   setDraft((prev) => ({ ...prev, model: e.target.value }));
                 }}
                 placeholder="예: gemini-4-hydrogen"
-                className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3.5 py-2 font-mono text-xs font-semibold text-[#172033] outline-none transition focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15"
+                className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3.5 py-2.5 font-mono text-sm font-semibold text-[#172033] outline-none transition focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15"
               />
 
               <div className="space-y-3">
@@ -390,10 +390,10 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                   const groupModels = MODEL_PRESETS.filter((m) => m.group === groupName);
                   return (
                     <div key={groupName}>
-                      <div className="mb-1.5 text-[11px] font-bold text-[#667085]">
+                      <div className="mb-1.5 text-xs font-bold text-[#667085]">
                         {groupName}
                       </div>
-                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {groupModels.map((preset) => {
                           const selected = draft.model === preset.id;
                           return (
@@ -404,7 +404,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                                 setTestResult(null);
                                 setDraft((prev) => ({ ...prev, model: preset.id }));
                               }}
-                              className={`flex flex-col rounded-[10px] border p-2.5 text-left transition ${
+                              className={`flex flex-col rounded-[10px] border p-3 text-left transition ${
                                 selected
                                   ? 'border-[#1d4ed8] bg-[#eff6ff] shadow-2xs'
                                   : 'border-[#e3e9f1] bg-white hover:border-[#93c5fd] hover:bg-[#fafbfc]'
@@ -412,14 +412,14 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span
-                                  className={`text-xs font-extrabold ${
+                                  className={`text-[13.5px] font-extrabold ${
                                     selected ? 'text-[#1d4ed8]' : 'text-[#172033]'
                                   }`}
                                 >
                                   {preset.label}
                                 </span>
                                 <span
-                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                                     selected
                                       ? 'bg-[#1d4ed8] text-white'
                                       : 'bg-[#f0f9ff] text-[#0284c7]'
@@ -428,7 +428,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                                   {preset.tag}
                                 </span>
                               </div>
-                              <span className="mt-1 text-[11px] leading-snug text-[#667085]">
+                              <span className="mt-1 text-xs leading-snug text-[#667085]">
                                 {preset.desc}
                               </span>
                             </button>

@@ -483,7 +483,7 @@ export function Step1UploadOcr({
         <h3 className="mt-2 text-[26px] font-extrabold tracking-[-0.03em] text-[#172033] sm:text-[32px]">
           PDF 속 수식도 바로 편집할 수 있어요
         </h3>
-        <p className="mt-2 text-sm text-[#667085]">
+        <p className="mt-2.5 text-base text-[#667085]">
           문항 영역 위의 <strong className="text-[#172033]">인식하기</strong>를 누르거나 내 시험지를
           올려 보세요. 문제와 수식이 오른쪽 편집기에 즉시 나타나요.
         </p>
@@ -563,10 +563,10 @@ export function Step1UploadOcr({
                     <FileText className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-[#172033]">
+                    <div className="truncate text-sm font-bold text-[#172033]">
                       {activePage.name}
                     </div>
-                    <div className="text-[11px] text-[#667085]">
+                    <div className="text-xs text-[#667085]">
                       감지된 문항 {activePage.regions.length}개 · OCR 완료 {questions.length}개
                     </div>
                   </div>
@@ -576,34 +576,34 @@ export function Step1UploadOcr({
                   <button
                     type="button"
                     onClick={() => setDrawMode((m) => !m)}
-                    className={`inline-flex items-center gap-1 rounded-[8px] border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[13px] font-semibold transition ${
                       drawMode
                         ? 'border-[#1d4ed8] bg-[#1d4ed8] text-white'
                         : 'border-[#bae6fd] bg-[#f0f9ff] text-[#0369a1] hover:bg-[#e0f2fe]'
                     }`}
                   >
-                    <Crosshair className="h-3.5 w-3.5" />
+                    <Crosshair className="h-4 w-4" />
                     {drawMode ? '드래그로 그리기' : '+ 영역 추가'}
                   </button>
                   <button
                     type="button"
                     disabled={isDetecting}
                     onClick={handleDetectRegions}
-                    className="inline-flex items-center gap-1 rounded-[8px] border border-[#e3e9f1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1d4ed8] transition hover:bg-[#eff6ff] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#e3e9f1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1d4ed8] transition hover:bg-[#eff6ff] disabled:opacity-50"
                   >
                     {isDetecting ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Wand2 className="h-3.5 w-3.5" />
+                      <Wand2 className="h-4 w-4" />
                     )}
                     AI 감지
                   </button>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 rounded-[8px] border border-[#e3e9f1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172033] transition hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#e3e9f1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#172033] transition hover:bg-slate-50"
                   >
-                    <Upload className="h-3.5 w-3.5" />내 파일 업로드
+                    <Upload className="h-4 w-4" />내 파일 업로드
                   </button>
                   <input
                     ref={fileInputRef}
@@ -681,23 +681,23 @@ export function Step1UploadOcr({
                         {isSelected && !drawMode && (
                           <div
                             onPointerDown={(e) => e.stopPropagation()}
-                            className="absolute -top-11 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-[10px] bg-[#172033] p-1 text-white shadow-lg"
+                            className="absolute -top-12 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-[10px] bg-[#172033] p-1.5 text-white shadow-lg"
                           >
                             <button
                               type="button"
                               disabled={Boolean(ocrProgress)}
                               onClick={() => void runOcrForRegions([region])}
-                              className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#1d4ed8] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#2563eb] disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#1d4ed8] px-3 py-1 text-xs font-bold text-white transition hover:bg-[#2563eb] disabled:opacity-50"
                             >
-                              <ScanLine className="h-3 w-3" />
+                              <ScanLine className="h-3.5 w-3.5" />
                               {region.number}번 문항 인식하기
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteRegion(region.id)}
-                              className="inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11px] font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                              className="inline-flex items-center gap-1 rounded-[7px] px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
                             >
-                              <Trash2 className="h-3 w-3" />
+                              <Trash2 className="h-3.5 w-3.5" />
                               삭제
                             </button>
                           </div>
@@ -733,8 +733,8 @@ export function Step1UploadOcr({
               </div>
 
               {/* Left Pane Footer Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e3e9f1] bg-white px-4 py-2.5 text-xs">
-                <span className="text-[11px] text-[#667085]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e3e9f1] bg-white px-4 py-3 text-sm">
+                <span className="text-xs text-[#667085]">
                   PDF 다중 페이지 · PNG / JPG / WebP 지원
                 </span>
                 <div className="flex items-center gap-2">
@@ -747,9 +747,9 @@ export function Step1UploadOcr({
                         className="rounded-md border border-[#e3e9f1] p-1 text-[#667085] hover:bg-slate-50 disabled:opacity-35"
                         aria-label="이전 페이지"
                       >
-                        <ChevronLeft className="h-3.5 w-3.5" />
+                        <ChevronLeft className="h-4 w-4" />
                       </button>
-                      <span className="px-1.5 font-semibold text-[#172033]">
+                      <span className="px-1.5 text-sm font-semibold text-[#172033]">
                         {activePageIndex + 1} / {pages.length}
                       </span>
                       <button
@@ -761,7 +761,7 @@ export function Step1UploadOcr({
                         className="rounded-md border border-[#e3e9f1] p-1 text-[#667085] hover:bg-slate-50 disabled:opacity-35"
                         aria-label="다음 페이지"
                       >
-                        <ChevronRight className="h-3.5 w-3.5" />
+                        <ChevronRight className="h-4 w-4" />
                       </button>
                     </div>
                   )}
@@ -770,16 +770,16 @@ export function Step1UploadOcr({
                     type="button"
                     disabled={activePage.regions.length === 0 || Boolean(ocrProgress)}
                     onClick={() => void runOcrForRegions(activePage.regions)}
-                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#1d4ed8] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#1e40af] disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#1d4ed8] px-3.5 py-2 text-[13px] font-bold text-white transition hover:bg-[#1e40af] disabled:opacity-40"
                   >
                     {ocrProgress ? (
                       <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin" />
                         인식 중 ({ocrProgress.done}/{ocrProgress.total})
                       </>
                     ) : (
                       <>
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Sparkles className="h-4 w-4" />
                         전체 일괄 인식 ({activePage.regions.length})
                       </>
                     )}
@@ -796,9 +796,9 @@ export function Step1UploadOcr({
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f0f9ff] text-[#0284c7]">
                     <Sparkles className="h-4 w-4" />
                   </div>
-                  <span className="text-sm font-extrabold text-[#172033]">인식 결과 편집</span>
+                  <span className="text-[15px] font-extrabold text-[#172033]">인식 결과 편집</span>
                   {linkedQuestion && (
-                    <span className="rounded-full bg-[#eff6ff] px-2 py-0.5 text-[11px] font-bold text-[#1d4ed8]">
+                    <span className="rounded-full bg-[#eff6ff] px-2.5 py-0.5 text-xs font-bold text-[#1d4ed8]">
                       {linkedQuestion.number}번 · {linkedQuestion.score}점
                     </span>
                   )}
@@ -808,16 +808,16 @@ export function Step1UploadOcr({
                   <button
                     type="button"
                     onClick={onGoNext}
-                    className="inline-flex items-center gap-1 rounded-[8px] bg-[#172033] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#1e3354]"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#172033] px-3.5 py-2 text-[13px] font-bold text-white transition hover:bg-[#1e3354]"
                   >
                     상세 편집·쌍둥이 ({questions.length})
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-4 w-4" />
                   </button>
                 )}
               </div>
 
               {/* Toolbar Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e9f1] bg-[#fafbfc] px-4 py-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e9f1] bg-[#fafbfc] px-4 py-2.5 text-sm">
                 <div className="flex flex-wrap items-center gap-1">
                   {QUICK_MATH_TOOLS.map((tool) => (
                     <button
@@ -825,7 +825,7 @@ export function Step1UploadOcr({
                       type="button"
                       disabled={!linkedQuestion}
                       onClick={() => insertSnippet(tool.snippet)}
-                      className="rounded-md px-2 py-1 text-[11px] font-semibold text-[#475467] transition hover:bg-[#eff6ff] hover:text-[#1d4ed8] disabled:opacity-40"
+                      className="rounded-md px-2.5 py-1 text-[13px] font-semibold text-[#475467] transition hover:bg-[#eff6ff] hover:text-[#1d4ed8] disabled:opacity-40"
                     >
                       {tool.label}
                     </button>
@@ -836,12 +836,12 @@ export function Step1UploadOcr({
                     type="button"
                     disabled={!linkedQuestion || Boolean(aiBusy)}
                     onClick={() => void handleQuickAi('explanation')}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#eff6ff] px-2 py-1 text-[11px] font-bold text-[#1d4ed8] transition hover:bg-[#dbeafe] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-md bg-[#eff6ff] px-2.5 py-1 text-[13px] font-bold text-[#1d4ed8] transition hover:bg-[#dbeafe] disabled:opacity-40"
                   >
                     {aiBusy === 'explanation' ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <BookOpen className="h-3 w-3" />
+                      <BookOpen className="h-3.5 w-3.5" />
                     )}
                     AI 해설
                   </button>
@@ -849,12 +849,12 @@ export function Step1UploadOcr({
                     type="button"
                     disabled={!linkedQuestion || Boolean(aiBusy)}
                     onClick={() => void handleQuickAi('hint')}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] px-2 py-1 text-[11px] font-bold text-[#0284c7] transition hover:bg-[#e0f2fe] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] px-2.5 py-1 text-[13px] font-bold text-[#0284c7] transition hover:bg-[#e0f2fe] disabled:opacity-40"
                   >
                     {aiBusy === 'hint' ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Lightbulb className="h-3 w-3" />
+                      <Lightbulb className="h-3.5 w-3.5" />
                     )}
                     AI 힌트
                   </button>
@@ -864,16 +864,16 @@ export function Step1UploadOcr({
                     onClick={() =>
                       linkedQuestion && updateLinkedQuestion({ stem: '', boxContent: '' })
                     }
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-[#667085] hover:bg-slate-100 hover:text-[#172033] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[13px] font-semibold text-[#667085] hover:bg-slate-100 hover:text-[#172033] disabled:opacity-40"
                   >
-                    <RotateCcw className="h-3 w-3" />
+                    <RotateCcw className="h-3.5 w-3.5" />
                     초기화
                   </button>
                 </div>
               </div>
 
               {/* Sub-tabs (문제 / 해설·정답 / 미리보기) */}
-              <div className="flex items-center gap-5 border-b border-[#e3e9f1] px-5 pt-2.5 text-xs font-bold">
+              <div className="flex items-center gap-6 border-b border-[#e3e9f1] px-5 pt-3 text-sm font-bold">
                 {(
                   [
                     { id: 'question', label: '문제' },
@@ -900,11 +900,11 @@ export function Step1UploadOcr({
               <div className="flex-1 p-5">
                 {!linkedQuestion ? (
                   <div className="flex h-full min-h-[380px] flex-col items-start justify-between">
-                    <p className="text-sm text-[#98a2b3]">
+                    <p className="text-base text-[#98a2b3]">
                       인식한 문항이 여기에 표시돼요.
                     </p>
-                    <div className="w-full rounded-[12px] border border-dashed border-[#bfdbfe] bg-[#f8fbff] p-4 text-center">
-                      <p className="text-xs text-[#475467]">
+                    <div className="w-full rounded-[12px] border border-dashed border-[#bfdbfe] bg-[#f8fbff] p-5 text-center">
+                      <p className="text-sm text-[#475467]">
                         왼쪽 시험지 상자 위의{' '}
                         <strong className="text-[#1d4ed8]">
                           [{selectedRegion?.number ?? 1}번 문항 인식하기]
@@ -917,9 +917,9 @@ export function Step1UploadOcr({
                         onClick={() =>
                           selectedRegion && void runOcrForRegions([selectedRegion])
                         }
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-[8px] bg-[#1d4ed8] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1e40af] disabled:opacity-40"
+                        className="mt-3.5 inline-flex items-center gap-1.5 rounded-[10px] bg-[#1d4ed8] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1e40af] disabled:opacity-40"
                       >
-                        <ScanLine className="h-3.5 w-3.5" />
+                        <ScanLine className="h-4 w-4" />
                         {selectedRegion?.number ?? 1}번 문항 지금 인식하기
                       </button>
                     </div>
@@ -933,13 +933,13 @@ export function Step1UploadOcr({
                         value={linkedQuestion.stem}
                         onChange={(e) => updateLinkedQuestion({ stem: e.target.value })}
                         placeholder="발문과 LaTeX 수식($...$, $$...$$)을 입력하세요."
-                        className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15"
+                        className="w-full rounded-[10px] border border-[#e3e9f1] p-3.5 font-mono text-[14.5px] leading-7 text-[#172033] outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15"
                       />
                     </div>
 
                     {linkedQuestion.boxKind !== 'none' && (
-                      <div className="rounded-[10px] border border-[#bfdbfe] bg-[#f8fbff] p-3">
-                        <div className="mb-1 text-[11px] font-bold text-[#1d4ed8]">
+                      <div className="rounded-[10px] border border-[#bfdbfe] bg-[#f8fbff] p-3.5">
+                        <div className="mb-1.5 text-xs font-bold text-[#1d4ed8]">
                           &lt; {linkedQuestion.boxKind} &gt;
                         </div>
                         <textarea
@@ -948,22 +948,22 @@ export function Step1UploadOcr({
                           onChange={(e) =>
                             updateLinkedQuestion({ boxContent: e.target.value })
                           }
-                          className="w-full rounded-lg border border-[#e3e9f1] bg-white p-2 font-mono text-xs text-[#172033] outline-none focus:border-[#1d4ed8]"
+                          className="w-full rounded-lg border border-[#e3e9f1] bg-white p-3 font-mono text-[14px] leading-6 text-[#172033] outline-none focus:border-[#1d4ed8]"
                         />
                       </div>
                     )}
 
                     {/* Instant Live Preview Strip */}
-                    <div className="rounded-[12px] border border-[#e3e9f1] bg-[#fafbfc] p-4 text-sm text-[#172033]">
-                      <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-[#1d4ed8]">
+                    <div className="rounded-[12px] border border-[#e3e9f1] bg-[#fafbfc] p-4.5 text-[15.5px] leading-7 text-[#172033]">
+                      <div className="mb-2.5 flex items-center justify-between text-xs font-bold text-[#1d4ed8]">
                         <span>실시간 수식 렌더</span>
                         <span className="text-[#667085]">{linkedQuestion.topic}</span>
                       </div>
                       <MathText text={linkedQuestion.stem} />
                       {linkedQuestion.boxKind !== 'none' &&
                         linkedQuestion.boxContent.trim() && (
-                          <div className="mt-2.5 rounded-lg border border-slate-300 bg-white p-3 text-xs">
-                            <div className="mb-1 text-center font-bold">
+                          <div className="mt-3 rounded-lg border border-slate-300 bg-white p-3.5 text-[14.5px]">
+                            <div className="mb-1.5 text-center font-bold">
                               &lt; {linkedQuestion.boxKind} &gt;
                             </div>
                             <MathText text={linkedQuestion.boxContent} />
@@ -971,9 +971,9 @@ export function Step1UploadOcr({
                         )}
                       {linkedQuestion.type === 'multiple_choice' &&
                         linkedQuestion.choices.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                          <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[15px]">
                             {linkedQuestion.choices.map((c, idx) => (
-                              <span key={idx} className="inline-flex items-baseline gap-1">
+                              <span key={idx} className="inline-flex items-baseline gap-1.5">
                                 <strong>{CIRCLED_NUMBERS[idx]}</strong>
                                 <MathText text={c} inline />
                               </span>
@@ -983,18 +983,18 @@ export function Step1UploadOcr({
                     </div>
                   </div>
                 ) : editorTab === 'solution' ? (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-[#172033]">정답</label>
+                      <label className="mb-1.5 block text-sm font-bold text-[#172033]">정답</label>
                       <input
                         type="text"
                         value={linkedQuestion.answer}
                         onChange={(e) => updateLinkedQuestion({ answer: e.target.value })}
-                        className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs font-bold text-[#1d4ed8] outline-none focus:border-[#1d4ed8]"
+                        className="w-full rounded-[10px] border border-[#e3e9f1] px-3.5 py-2.5 text-[15px] font-bold text-[#1d4ed8] outline-none focus:border-[#1d4ed8]"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-[#172033]">
+                      <label className="mb-1.5 block text-sm font-bold text-[#172033]">
                         단계별 해설
                       </label>
                       <textarea
@@ -1003,23 +1003,23 @@ export function Step1UploadOcr({
                         onChange={(e) =>
                           updateLinkedQuestion({ explanation: e.target.value })
                         }
-                        className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#1d4ed8]"
+                        className="w-full rounded-[10px] border border-[#e3e9f1] p-3.5 font-mono text-[14.5px] leading-7 text-[#172033] outline-none focus:border-[#1d4ed8]"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-[#172033]">힌트</label>
+                      <label className="mb-1.5 block text-sm font-bold text-[#172033]">힌트</label>
                       <input
                         type="text"
                         value={linkedQuestion.hint}
                         onChange={(e) => updateLinkedQuestion({ hint: e.target.value })}
-                        className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#1d4ed8]"
+                        className="w-full rounded-[10px] border border-[#e3e9f1] px-3.5 py-2.5 text-[14.5px] text-[#172033] outline-none focus:border-[#1d4ed8]"
                       />
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-4 rounded-[12px] border border-[#e3e9f1] bg-[#fafbfc] p-5 text-sm">
+                  <div className="space-y-4 rounded-[12px] border border-[#e3e9f1] bg-[#fafbfc] p-5 text-[15.5px] leading-7">
                     <div className="flex items-start gap-2">
-                      <span className="font-extrabold text-[#1d4ed8]">
+                      <span className="text-base font-extrabold text-[#1d4ed8]">
                         {linkedQuestion.number}.
                       </span>
                       <div className="flex-1">
@@ -1028,7 +1028,7 @@ export function Step1UploadOcr({
                     </div>
                     {linkedQuestion.boxKind !== 'none' &&
                       linkedQuestion.boxContent.trim() && (
-                        <div className="rounded-lg border border-slate-400 bg-white p-3.5 text-xs">
+                        <div className="rounded-lg border border-slate-400 bg-white p-4 text-[14.5px]">
                           <div className="mb-1.5 text-center font-bold">
                             &lt; {linkedQuestion.boxKind} &gt;
                           </div>
@@ -1037,21 +1037,21 @@ export function Step1UploadOcr({
                       )}
                     {linkedQuestion.type === 'multiple_choice' &&
                       linkedQuestion.choices.length > 0 && (
-                        <div className="grid grid-cols-2 gap-2 pt-1 text-xs sm:grid-cols-3">
+                        <div className="grid grid-cols-2 gap-2.5 pt-1 text-[15px] sm:grid-cols-3">
                           {linkedQuestion.choices.map((c, idx) => (
-                            <div key={idx} className="flex items-baseline gap-1">
+                            <div key={idx} className="flex items-baseline gap-1.5">
                               <strong>{CIRCLED_NUMBERS[idx]}</strong>
                               <MathText text={c} inline />
                             </div>
                           ))}
                         </div>
                       )}
-                    <div className="rounded-lg bg-[#eff6ff] p-3.5 text-xs">
+                    <div className="rounded-lg bg-[#eff6ff] p-4 text-[14.5px]">
                       <div className="font-extrabold text-[#1d4ed8]">
                         [정답] <MathText text={linkedQuestion.answer || '-'} inline />
                       </div>
                       {linkedQuestion.explanation && (
-                        <div className="mt-2 text-[#172033]">
+                        <div className="mt-2.5 text-[#172033]">
                           <MathText text={linkedQuestion.explanation} />
                         </div>
                       )}
@@ -1064,7 +1064,7 @@ export function Step1UploadOcr({
         </div>
       )}
 
-      <p className="mt-4 text-center text-xs text-[#667085]">
+      <p className="mt-4 text-center text-sm text-[#667085]">
         업로드한 파일은 OCR 처리 및 브라우저 편집 용도로만 사용되며 외부에 공개되지 않습니다.
       </p>
     </section>

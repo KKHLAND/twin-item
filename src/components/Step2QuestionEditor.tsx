@@ -180,22 +180,22 @@ export function Step2QuestionEditor({
         <aside className="space-y-3 lg:col-span-3">
           <div className="rounded-[16px] border border-[#e3e9f1] bg-white p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#172033]">
+              <h3 className="text-base font-bold text-[#172033]">
                 문항 목록 ({questions.length})
               </h3>
               <button
                 type="button"
                 onClick={handleAddBlankQuestion}
-                className="inline-flex items-center gap-1 rounded-[8px] bg-[#eff6ff] px-2.5 py-1 text-xs font-semibold text-[#1d4ed8] transition hover:bg-[#1d4ed8] hover:text-white"
+                className="inline-flex items-center gap-1 rounded-[8px] bg-[#eff6ff] px-3 py-1.5 text-[13px] font-semibold text-[#1d4ed8] transition hover:bg-[#1d4ed8] hover:text-white"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 문항 추가
               </button>
             </div>
 
-            <div className="mt-3 max-h-[600px] space-y-2 overflow-y-auto pr-1">
+            <div className="mt-3 max-h-[600px] space-y-2.5 overflow-y-auto pr-1">
               {questions.length === 0 ? (
-                <p className="rounded-[10px] bg-[#fafbfc] p-4 text-center text-xs text-[#667085]">
+                <p className="rounded-[10px] bg-[#fafbfc] p-4 text-center text-sm text-[#667085]">
                   아직 등록된 문항이 없습니다. 1단계에서 OCR하거나 [문항 추가]를 눌러
                   직접 입력하세요.
                 </p>
@@ -206,7 +206,7 @@ export function Step2QuestionEditor({
                     <div
                       key={q.id}
                       onClick={() => setSelectedId(q.id)}
-                      className={`group cursor-pointer rounded-[12px] border p-3 transition ${
+                      className={`group cursor-pointer rounded-[12px] border p-3.5 transition ${
                         isActive
                           ? 'border-[#1d4ed8] bg-[#eff6ff]/65 shadow-xs'
                           : 'border-[#e3e9f1] bg-[#fafbfc] hover:border-slate-300'
@@ -215,7 +215,7 @@ export function Step2QuestionEditor({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-md text-[13px] font-bold ${
                               isActive
                                 ? 'bg-[#1d4ed8] text-white'
                                 : 'bg-[#172033] text-white'
@@ -223,10 +223,10 @@ export function Step2QuestionEditor({
                           >
                             {q.number}
                           </span>
-                          <span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-[#475467] ring-1 ring-[#e3e9f1]">
+                          <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-[#475467] ring-1 ring-[#e3e9f1]">
                             {q.score}점
                           </span>
-                          <span className="rounded bg-[#f0f9ff] px-1.5 py-0.5 text-[11px] font-semibold text-[#0284c7]">
+                          <span className="rounded bg-[#f0f9ff] px-2 py-0.5 text-xs font-semibold text-[#0284c7]">
                             {q.difficulty}
                           </span>
                         </div>
@@ -239,10 +239,10 @@ export function Step2QuestionEditor({
                           className="rounded p-1 text-[#667085] opacity-0 transition hover:bg-blue-50 hover:text-[#1d4ed8] group-hover:opacity-100"
                           aria-label="문항 삭제"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
-                      <p className="mt-1.5 truncate text-xs text-[#667085]">
+                      <p className="mt-2 truncate text-[13px] text-[#667085]">
                         {q.topic || '단원 미지정'} · 정답: {q.answer || '-'}
                       </p>
                     </div>
@@ -313,16 +313,16 @@ export function Step2QuestionEditor({
 
                 {/* Real-time KaTeX Render Card */}
                 <div className="rounded-[16px] border border-[#e3e9f1] bg-white p-5">
-                  <div className="mb-3 flex items-center justify-between border-b border-[#e3e9f1] pb-2.5">
-                    <span className="text-xs font-bold text-[#1d4ed8]">
+                  <div className="mb-3.5 flex items-center justify-between border-b border-[#e3e9f1] pb-2.5">
+                    <span className="text-sm font-bold text-[#1d4ed8]">
                       실시간 KaTeX 수식 미리보기
                     </span>
-                    <span className="text-xs text-[#667085]">
+                    <span className="text-[13px] text-[#667085]">
                       [{activeQuestion.score}점] · {activeQuestion.topic}
                     </span>
                   </div>
 
-                  <div className="space-y-3 text-sm text-[#172033]">
+                  <div className="space-y-3.5 text-base leading-7 text-[#172033]">
                     <div className="flex items-start gap-2">
                       <span className="font-bold">{activeQuestion.number}.</span>
                       <div className="flex-1">
@@ -342,19 +342,19 @@ export function Step2QuestionEditor({
                     )}
 
                     {activeQuestion.boxKind !== 'none' && activeQuestion.boxContent.trim() && (
-                      <div className="rounded-lg border border-slate-400 bg-[#fafbfc] p-3.5">
-                        <div className="mb-2 text-center text-xs font-bold tracking-widest text-[#172033]">
+                      <div className="rounded-lg border border-slate-400 bg-[#fafbfc] p-4">
+                        <div className="mb-2 text-center text-sm font-bold tracking-widest text-[#172033]">
                           &lt; {activeQuestion.boxKind} &gt;
                         </div>
-                        <MathText text={activeQuestion.boxContent} className="text-[13px]" />
+                        <MathText text={activeQuestion.boxContent} className="text-[15px]" />
                       </div>
                     )}
 
                     {activeQuestion.type === 'multiple_choice' &&
                       activeQuestion.choices.length > 0 && (
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-1 sm:grid-cols-3">
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-1 sm:grid-cols-3">
                           {activeQuestion.choices.map((choice, idx) => (
-                            <div key={idx} className="flex items-baseline gap-1.5 text-[13px]">
+                            <div key={idx} className="flex items-baseline gap-1.5 text-[15px]">
                               <span className="font-semibold text-[#172033]">
                                 {CIRCLED_NUMBERS[idx]}
                               </span>
@@ -366,19 +366,19 @@ export function Step2QuestionEditor({
                   </div>
 
                   {/* Answer / Solution preview */}
-                  <div className="mt-4 space-y-2 rounded-[12px] bg-[#f0f9ff]/75 p-3.5 text-xs">
+                  <div className="mt-4 space-y-2.5 rounded-[12px] bg-[#f0f9ff]/75 p-4 text-[14.5px] leading-relaxed">
                     <div className="flex items-center gap-2 font-bold text-[#0284c7]">
                       <span>[정답]</span>
                       <MathText text={activeQuestion.answer || '미입력'} inline />
                     </div>
                     {activeQuestion.explanation && (
-                      <div className="border-t border-[#0284c7]/15 pt-2 text-[#172033]">
+                      <div className="border-t border-[#0284c7]/15 pt-2.5 text-[#172033]">
                         <div className="mb-1 font-semibold text-[#475467]">[해설]</div>
                         <MathText text={activeQuestion.explanation} />
                       </div>
                     )}
                     {activeQuestion.hint && (
-                      <div className="border-t border-[#0284c7]/15 pt-2 text-[#475467]">
+                      <div className="border-t border-[#0284c7]/15 pt-2.5 text-[#475467]">
                         <span className="font-semibold">[힌트] </span>
                         <MathText text={activeQuestion.hint} inline />
                       </div>
@@ -388,11 +388,11 @@ export function Step2QuestionEditor({
               </div>
 
               {/* Right Split: Structured Form */}
-              <div className="space-y-4 rounded-[16px] border border-[#e3e9f1] bg-white p-5 xl:col-span-7">
+              <div className="space-y-4.5 rounded-[16px] border border-[#e3e9f1] bg-white p-5 xl:col-span-7">
                 {/* Metadata Row */}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#667085]">유형</label>
+                    <label className="mb-1.5 block text-[13px] font-semibold text-[#667085]">유형</label>
                     <select
                       value={activeQuestion.type}
                       onChange={(e) => {
@@ -405,7 +405,7 @@ export function Step2QuestionEditor({
                               : activeQuestion.choices,
                         });
                       }}
-                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-2.5 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#0284c7]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-2 text-sm font-medium text-[#172033] outline-none focus:border-[#0284c7]"
                     >
                       <option value="multiple_choice">객관식 5지선다</option>
                       <option value="short_answer">단답형</option>
@@ -413,7 +413,7 @@ export function Step2QuestionEditor({
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#667085]">배점</label>
+                    <label className="mb-1.5 block text-[13px] font-semibold text-[#667085]">배점</label>
                     <input
                       type="number"
                       min={1}
@@ -423,17 +423,17 @@ export function Step2QuestionEditor({
                       onChange={(e) =>
                         updateQuestion({ score: Number.parseFloat(e.target.value) || 3 })
                       }
-                      className="w-full rounded-[10px] border border-[#e3e9f1] px-2.5 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-sm text-[#172033] outline-none focus:border-[#0284c7]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#667085]">난이도</label>
+                    <label className="mb-1.5 block text-[13px] font-semibold text-[#667085]">난이도</label>
                     <select
                       value={activeQuestion.difficulty}
                       onChange={(e) =>
                         updateQuestion({ difficulty: e.target.value as DifficultyLevel })
                       }
-                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-2.5 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#0284c7]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-2 text-sm font-medium text-[#172033] outline-none focus:border-[#0284c7]"
                     >
                       {DIFFICULTY_LEVELS.map((d) => (
                         <option key={d} value={d}>
@@ -443,20 +443,20 @@ export function Step2QuestionEditor({
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#667085]">단원</label>
+                    <label className="mb-1.5 block text-[13px] font-semibold text-[#667085]">단원</label>
                     <input
                       type="text"
                       value={activeQuestion.topic}
                       onChange={(e) => updateQuestion({ topic: e.target.value })}
-                      className="w-full rounded-[10px] border border-[#e3e9f1] px-2.5 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-sm text-[#172033] outline-none focus:border-[#0284c7]"
                     />
                   </div>
                 </div>
 
                 {/* Quick LaTeX Math Toolbar */}
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <label className="text-xs font-bold text-[#172033]">
+                  <div className="mb-2 flex items-center justify-between">
+                    <label className="text-sm font-bold text-[#172033]">
                       [문제] 발문 (LaTeX: $인라인$, $$블록$$)
                     </label>
                     <button
@@ -470,18 +470,18 @@ export function Step2QuestionEditor({
                           notify('발문에 [3점] 형태의 배점 표기가 없습니다.', 'info');
                         }
                       }}
-                      className="text-[11px] font-medium text-[#0284c7] hover:underline"
+                      className="text-[13px] font-medium text-[#0284c7] hover:underline"
                     >
                       발문에서 배점 자동 추출
                     </button>
                   </div>
-                  <div className="mb-2 flex flex-wrap gap-1">
+                  <div className="mb-2.5 flex flex-wrap gap-1.5">
                     {LATEX_SNIPPETS.map((s) => (
                       <button
                         key={s.label}
                         type="button"
                         onClick={() => insertLatexAtCursor(s.code)}
-                        className="rounded-md border border-[#e3e9f1] bg-[#fafbfc] px-2 py-1 text-[11px] font-medium text-[#475467] transition hover:border-[#0284c7] hover:bg-[#f0f9ff] hover:text-[#0284c7]"
+                        className="rounded-md border border-[#e3e9f1] bg-[#fafbfc] px-2.5 py-1 text-[13px] font-medium text-[#475467] transition hover:border-[#0284c7] hover:bg-[#f0f9ff] hover:text-[#0284c7]"
                       >
                         {s.label}
                       </button>
@@ -492,21 +492,21 @@ export function Step2QuestionEditor({
                     rows={4}
                     value={activeQuestion.stem}
                     onChange={(e) => updateQuestion({ stem: e.target.value })}
-                    className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
+                    className="w-full rounded-[10px] border border-[#e3e9f1] p-3.5 font-mono text-[14.5px] leading-7 text-[#172033] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   />
                 </div>
 
                 {/* <보기> Box Editor */}
-                <div className="space-y-2 rounded-[12px] border border-[#e3e9f1] bg-[#fafbfc] p-3">
+                <div className="space-y-2.5 rounded-[12px] border border-[#e3e9f1] bg-[#fafbfc] p-3.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#172033]">박스 영역 (&lt;보기&gt; / &lt;증명&gt;)</span>
-                    <div className="flex gap-1">
+                    <span className="text-sm font-bold text-[#172033]">박스 영역 (&lt;보기&gt; / &lt;증명&gt;)</span>
+                    <div className="flex gap-1.5">
                       {(['none', '보기', '증명', '조건'] as QuestionBoxKind[]).map((kind) => (
                         <button
                           key={kind}
                           type="button"
                           onClick={() => updateQuestion({ boxKind: kind })}
-                          className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                             activeQuestion.boxKind === kind
                               ? 'bg-[#172033] text-white'
                               : 'bg-white text-[#667085] ring-1 ring-[#e3e9f1]'
@@ -523,7 +523,7 @@ export function Step2QuestionEditor({
                       value={activeQuestion.boxContent}
                       onChange={(e) => updateQuestion({ boxContent: e.target.value })}
                       placeholder="ㄱ. ...&#10;ㄴ. ...&#10;ㄷ. ..."
-                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white p-2.5 font-mono text-xs text-[#172033] outline-none focus:border-[#0284c7]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white p-3 font-mono text-[14px] leading-6 text-[#172033] outline-none focus:border-[#0284c7]"
                     />
                   )}
                 </div>
@@ -531,20 +531,20 @@ export function Step2QuestionEditor({
                 {/* Multiple Choice Editor */}
                 {activeQuestion.type === 'multiple_choice' && (
                   <div>
-                    <label className="mb-1.5 block text-xs font-bold text-[#172033]">
+                    <label className="mb-2 block text-sm font-bold text-[#172033]">
                       선택지 (① ~ ⑤)
                     </label>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
                       {[0, 1, 2, 3, 4].map((idx) => (
                         <div key={idx} className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-[#475467]">
+                          <span className="text-sm font-bold text-[#475467]">
                             {CIRCLED_NUMBERS[idx]}
                           </span>
                           <input
                             type="text"
                             value={activeQuestion.choices[idx] ?? ''}
                             onChange={(e) => handleChoiceChange(idx, e.target.value)}
-                            className="w-full rounded-[8px] border border-[#e3e9f1] px-2 py-1.5 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
+                            className="w-full rounded-[8px] border border-[#e3e9f1] px-2.5 py-2 text-sm text-[#172033] outline-none focus:border-[#0284c7]"
                           />
                         </div>
                       ))}
@@ -555,41 +555,41 @@ export function Step2QuestionEditor({
                 {/* Answer / Explanation / Hint */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-[#172033]">[정답]</label>
+                    <label className="mb-1.5 block text-sm font-bold text-[#172033]">[정답]</label>
                     <input
                       type="text"
                       value={activeQuestion.answer}
                       onChange={(e) => updateQuestion({ answer: e.target.value })}
                       placeholder="예: ③ 또는 27"
-                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs font-semibold text-[#1d4ed8] outline-none focus:border-[#1d4ed8]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3.5 py-2.5 text-[15px] font-semibold text-[#1d4ed8] outline-none focus:border-[#1d4ed8]"
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs font-bold text-[#172033]">[힌트]</label>
+                    <label className="mb-1.5 block text-sm font-bold text-[#172033]">[힌트]</label>
                     <input
                       type="text"
                       value={activeQuestion.hint}
                       onChange={(e) => updateQuestion({ hint: e.target.value })}
                       placeholder="풀이 방향을 열어주는 한 줄 힌트"
-                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3.5 py-2.5 text-sm text-[#172033] outline-none focus:border-[#0284c7]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-[#172033]">[해설]</label>
+                  <label className="mb-1.5 block text-sm font-bold text-[#172033]">[해설]</label>
                   <textarea
                     rows={4}
                     value={activeQuestion.explanation}
                     onChange={(e) => updateQuestion({ explanation: e.target.value })}
-                    className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#0284c7]"
+                    className="w-full rounded-[10px] border border-[#e3e9f1] p-3.5 font-mono text-[14.5px] leading-7 text-[#172033] outline-none focus:border-[#0284c7]"
                   />
                 </div>
 
                 {/* Per-item AI Command Bar */}
-                <div className="rounded-[12px] border border-[#0284c7]/25 bg-[#f0f9ff]/70 p-3.5">
-                  <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#0284c7]">
-                    <Sparkles className="h-3.5 w-3.5" />
+                <div className="rounded-[12px] border border-[#0284c7]/25 bg-[#f0f9ff]/70 p-4">
+                  <div className="mb-2 flex items-center gap-1.5 text-sm font-bold text-[#0284c7]">
+                    <Sparkles className="h-4 w-4" />
                     문항별 AI 교사 조교
                   </div>
                   <input
@@ -597,19 +597,19 @@ export function Step2QuestionEditor({
                     value={aiInstruction}
                     onChange={(e) => setAiInstruction(e.target.value)}
                     placeholder="선택 지시사항 (예: 중학생도 이해할 수 있게 단계를 더 친절하게 풀어줘)"
-                    className="mb-2.5 w-full rounded-[8px] border border-[#e3e9f1] bg-white px-3 py-1.5 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
+                    className="mb-3 w-full rounded-[8px] border border-[#e3e9f1] bg-white px-3.5 py-2 text-sm text-[#172033] outline-none focus:border-[#0284c7]"
                   />
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={Boolean(aiBusy)}
                       onClick={() => void handleAiAssist('explanation')}
-                      className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#0284c7] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0369a1] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#0284c7] px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-[#0369a1] disabled:opacity-50"
                     >
                       {aiBusy === 'explanation' ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
-                        <BookOpen className="h-3.5 w-3.5" />
+                        <BookOpen className="h-4 w-4" />
                       )}
                       AI 해설 요청
                     </button>
@@ -617,12 +617,12 @@ export function Step2QuestionEditor({
                       type="button"
                       disabled={Boolean(aiBusy)}
                       onClick={() => void handleAiAssist('hint')}
-                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#0284c7] bg-white px-3 py-1.5 text-xs font-semibold text-[#0284c7] transition hover:bg-[#f0f9ff] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#0284c7] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0284c7] transition hover:bg-[#f0f9ff] disabled:opacity-50"
                     >
                       {aiBusy === 'hint' ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
-                        <Lightbulb className="h-3.5 w-3.5" />
+                        <Lightbulb className="h-4 w-4" />
                       )}
                       AI 힌트 요청
                     </button>
@@ -630,12 +630,12 @@ export function Step2QuestionEditor({
                       type="button"
                       disabled={Boolean(aiBusy)}
                       onClick={() => void handleAiAssist('refine')}
-                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#e3e9f1] bg-white px-3 py-1.5 text-xs font-semibold text-[#172033] transition hover:bg-slate-50 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#e3e9f1] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#172033] transition hover:bg-slate-50 disabled:opacity-50"
                     >
                       {aiBusy === 'refine' ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
-                        <Wand2 className="h-3.5 w-3.5" />
+                        <Wand2 className="h-4 w-4" />
                       )}
                       AI 문항 다듬기
                     </button>

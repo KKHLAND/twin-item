@@ -328,7 +328,7 @@ export function TwinItemStudio() {
                   key={s.id}
                   type="button"
                   onClick={() => setStep(s.id)}
-                  className={`inline-flex items-center gap-2 rounded-[10px] border px-4 py-2.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-2 rounded-[10px] border px-4.5 py-2.5 text-sm font-bold transition ${
                     isActive
                       ? 'border-[#1d4ed8] bg-[#1d4ed8] text-white shadow-[0_6px_18px_rgba(29,78,216,0.22)]'
                       : 'border-[#e3e9f1] bg-white text-[#667085] hover:border-[#93c5fd] hover:text-[#1d4ed8]'
@@ -562,7 +562,7 @@ export function TwinItemStudio() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-center gap-2 rounded-[12px] px-4 py-2.5 text-xs font-semibold text-white shadow-lg ${
+            className={`pointer-events-auto flex items-center gap-2 rounded-[12px] px-4 py-3 text-sm font-semibold text-white shadow-lg ${
               t.tone === 'error'
                 ? 'bg-rose-700'
                 : t.tone === 'success'
