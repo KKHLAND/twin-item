@@ -2,25 +2,37 @@
 
 import { useCallback, useRef, useState } from 'react';
 import {
+  ArrowRight,
+  BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Crosshair,
   FileText,
-  Image as ImageIcon,
+  Lightbulb,
   Loader2,
-  Plus,
+  RotateCcw,
   ScanLine,
   Sparkles,
   Trash2,
   Upload,
   Wand2,
 } from 'lucide-react';
+import { MathText } from '@/components/MathText';
 import {
   cropRegionFromDataUrl,
   generateSampleExamPage,
   renderImageFileToPage,
   renderPdfFileToPages,
 } from '@/lib/canvas-utils';
-import type { AISettings, ExamPage, ExamQuestion, NormalizedBBox, PageRegion } from '@/types/exam';
+import {
+  CIRCLED_NUMBERS,
+  type AISettings,
+  type ExamPage,
+  type ExamQuestion,
+  type NormalizedBBox,
+  type PageRegion,
+} from '@/types/exam';
 
 type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
@@ -37,6 +49,7 @@ interface Step1UploadOcrProps {
   pages: ExamPage[];
   setPages: React.Dispatch<React.SetStateAction<ExamPage[]>>;
   questions: ExamQuestion[];
+  setQuestions: React.Dispatch<React.SetStateAction<ExamQuestion[]>>;
   aiSettings: AISettings;
   onUpsertQuestionFromRegion: (
     region: PageRegion,
@@ -57,6 +70,15 @@ const HANDLES: Array<{ id: ResizeHandle; className: string; cursor: string }> = 
   { id: 'w', className: 'top-1/2 -left-1.5 -translate-y-1/2', cursor: 'ew-resize' },
 ];
 
+const QUICK_MATH_TOOLS = [
+  { label: '분수', snippet: '$\\frac{a}{b}$' },
+  { label: '제곱근', snippet: '$\\sqrt{x}$' },
+  { label: '지수', snippet: '$x^n$' },
+  { label: '적분', snippet: '$\\int_a^b f(x)\\,dx$' },
+  { label: '극한', snippet: '$\\lim_{x\\to 0}$' },
+  { label: '수식블록', snippet: '\n$$\n\n$$\n' },
+];
+
 function clamp(v: number, min = 0, max = 1): number {
   return Math.max(min, Math.min(max, v));
 }
@@ -65,27 +87,43 @@ export function Step1UploadOcr({
   pages,
   setPages,
   questions,
+  setQuestions,
   aiSettings,
   onUpsertQuestionFromRegion,
   onGoNext,
   notify,
 }: Step1UploadOcrProps) {
   const [activePageIndex, setActivePageIndex] = useState(0);
-  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
+  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(
+    pages[0]?.regions[0]?.id ?? null
+  );
   const [drawMode, setDrawMode] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<{ done: number; total: number } | null>(null);
   const [draftDrawBox, setDraftDrawBox] = useState<NormalizedBBox | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [editorTab, setEditorTab] = useState<'question' | 'solution' | 'preview'>('question');
+  const [aiBusy, setAiBusy] = useState<'explanation' | 'hint' | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const stemInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const activePage = pages[activePageIndex] ?? pages[0] ?? null;
+  const effectiveSelectedId =
+    selectedRegionId && activePage?.regions.some((r) => r.id === selectedRegionId)
+      ? selectedRegionId
+      : activePage?.regions[0]?.id ?? null;
+
   const selectedRegion =
-    activePage?.regions.find((r) => r.id === selectedRegionId) ?? null;
+    activePage?.regions.find((r) => r.id === effectiveSelectedId) ?? null;
+
+  const linkedQuestion =
+    (selectedRegion && questions.find((q) => q.regionId === selectedRegion.id)) ||
+    questions[questions.length - 1] ||
+    null;
 
   const buildHeaders = useCallback((): HeadersInit => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -94,6 +132,13 @@ export function Step1UploadOcr({
     }
     return headers;
   }, [aiSettings.apiKey]);
+
+  const updateLinkedQuestion = (patch: Partial<ExamQuestion>) => {
+    if (!linkedQuestion) return;
+    setQuestions((prev) =>
+      prev.map((q) => (q.id === linkedQuestion.id ? { ...q, ...patch } : q))
+    );
+  };
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -175,7 +220,7 @@ export function Step1UploadOcr({
 
       const detected: Array<{ number: number; bbox: NormalizedBBox }> = data.regions ?? [];
       if (detected.length === 0) {
-        notify('감지된 문항 영역이 없습니다. [영역 추가]로 직접 그려보세요.', 'info');
+        notify('감지된 문항 영역이 없습니다. [+ 영역 추가]로 직접 그려보세요.', 'info');
         return;
       }
 
@@ -238,6 +283,7 @@ export function Step1UploadOcr({
           list.map((r) => (r.id === region.id ? updatedRegion : r))
         );
         onUpsertQuestionFromRegion(updatedRegion, data.question);
+        setSelectedRegionId(region.id);
       } catch (err) {
         updateActivePageRegions((list) =>
           list.map((r) => (r.id === region.id ? { ...r, status: 'error' } : r))
@@ -254,6 +300,54 @@ export function Step1UploadOcr({
 
     setOcrProgress(null);
     notify(`${targets.length}개 문항 OCR을 완료했습니다.`, 'success');
+  };
+
+  const handleQuickAi = async (action: 'explanation' | 'hint') => {
+    if (!linkedQuestion) return;
+    setAiBusy(action);
+    try {
+      const res = await fetch('/api/ai-assist', {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify({
+          question: linkedQuestion,
+          action,
+          demoMode: aiSettings.demoMode,
+          model: aiSettings.model,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'AI 요청 실패');
+      updateLinkedQuestion({
+        ...(data.explanation ? { explanation: data.explanation } : {}),
+        ...(data.hint ? { hint: data.hint } : {}),
+        ...(data.answer ? { answer: data.answer } : {}),
+      });
+      setEditorTab('solution');
+      notify(data.note || 'AI 결과를 반영했습니다.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'AI 요청 오류', 'error');
+    } finally {
+      setAiBusy(null);
+    }
+  };
+
+  const insertSnippet = (snippet: string) => {
+    if (!linkedQuestion) return;
+    const el = stemInputRef.current;
+    if (!el) {
+      updateLinkedQuestion({ stem: linkedQuestion.stem + snippet });
+      return;
+    }
+    const start = el.selectionStart ?? linkedQuestion.stem.length;
+    const end = el.selectionEnd ?? start;
+    const next = linkedQuestion.stem.slice(0, start) + snippet + linkedQuestion.stem.slice(end);
+    updateLinkedQuestion({ stem: next });
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + snippet.length;
+      el.setSelectionRange(pos, pos);
+    });
   };
 
   const getRelativePoint = (clientX: number, clientY: number) => {
@@ -382,8 +476,20 @@ export function Step1UploadOcr({
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
-      {/* Empty Upload State */}
+    <section id="ocr-workbench" className="mx-auto max-w-[1320px] px-4 py-8 sm:px-6">
+      {/* PixyNote Centered Section Heading */}
+      <div className="mb-8 text-center">
+        <p className="text-sm font-bold text-[#1d4ed8]">시험지 OCR 체험</p>
+        <h3 className="mt-2 text-[26px] font-extrabold tracking-[-0.03em] text-[#172033] sm:text-[32px]">
+          PDF 속 수식도 바로 편집할 수 있어요
+        </h3>
+        <p className="mt-2 text-sm text-[#667085]">
+          문항 영역 위의 <strong className="text-[#172033]">인식하기</strong>를 누르거나 내 시험지를
+          올려 보세요. 문제와 수식이 오른쪽 편집기에 즉시 나타나요.
+        </p>
+      </div>
+
+      {/* Empty Upload Dropzone */}
       {!activePage ? (
         <div
           onDragOver={(e) => {
@@ -396,49 +502,42 @@ export function Step1UploadOcr({
             setIsDragOver(false);
             void handleFiles(e.dataTransfer.files);
           }}
-          className={`flex flex-col items-center justify-center rounded-[16px] border-2 border-dashed bg-white px-6 py-16 text-center transition ${
-            isDragOver ? 'border-[#be1e2e] bg-[#fbf2f3]/60' : 'border-[#e3e9f1]'
+          className={`flex flex-col items-center justify-center rounded-[16px] border-2 border-dashed bg-white px-6 py-16 text-center transition pixy-shadow-sm ${
+            isDragOver ? 'border-[#1d4ed8] bg-[#eff6ff]/70' : 'border-[#e3e9f1]'
           }`}
         >
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#fbf2f3] text-[#be1e2e]">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#eff6ff] text-[#1d4ed8]">
             {isUploading ? (
               <Loader2 className="h-8 w-8 animate-spin" />
             ) : (
               <Upload className="h-8 w-8" />
             )}
           </div>
-          <h2 className="mt-5 text-xl font-bold text-[#172033]">
-            시험지 PDF 또는 이미지를 올려주세요
-          </h2>
+          <h4 className="mt-5 text-lg font-bold text-[#172033]">
+            시험지 PDF 또는 이미지를 끌어다 놓으세요
+          </h4>
           <p className="mt-2 max-w-md text-sm text-[#667085]">
-            고해상도 캔버스로 렌더링한 뒤 문항 영역을 자동 감지하거나 직접 지정하여
-            LaTeX 수식까지 정밀 OCR할 수 있습니다.
+            고해상도 캔버스로 변환한 뒤 AI 문항 감지 및 KaTeX 수식 OCR을 바로 실행합니다.
           </p>
-
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
               type="button"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-[#be1e2e] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#921825] disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[#1d4ed8] px-5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1e40af]"
             >
-              <FileText className="h-4 w-4" />
-              PDF / 이미지 파일 선택
+              <Upload className="h-4 w-4" />내 파일 업로드
             </button>
             <button
               type="button"
               disabled={isUploading}
               onClick={handleLoadSample}
-              className="inline-flex items-center gap-2 rounded-[10px] border border-[#2f68c5] bg-[#f1f5fd] px-5 py-2.5 text-sm font-semibold text-[#2f68c5] transition hover:bg-[#2f68c5] hover:text-white disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-[#0284c7] bg-[#f0f9ff] px-5 text-sm font-bold text-[#0284c7] transition hover:bg-[#0284c7] hover:text-white"
             >
               <Sparkles className="h-4 w-4" />
-              샘플 시험지 불러오기 (2026 수능 수학)
+              2026 수능 샘플 PDF 불러오기
             </button>
           </div>
-
-          <p className="mt-4 text-xs text-[#667085]">
-            지원 형식: PDF (다중 페이지) · PNG · JPG · WebP
-          </p>
           <input
             ref={fileInputRef}
             type="file"
@@ -452,300 +551,522 @@ export function Step1UploadOcr({
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left: Interactive Canvas & Toolbar */}
-          <div className="space-y-3 lg:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#e3e9f1] bg-white px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-1.5 text-xs font-semibold text-[#172033] transition hover:bg-slate-50"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  파일 추가
-                </button>
-                <button
-                  type="button"
-                  disabled={isDetecting}
-                  onClick={handleDetectRegions}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2f68c5] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2454a3] disabled:opacity-50"
-                >
-                  {isDetecting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Wand2 className="h-3.5 w-3.5" />
-                  )}
-                  AI 문항 자동 감지
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDrawMode((m) => !m)}
-                  className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-xs font-semibold transition ${
-                    drawMode
-                      ? 'border-[#be1e2e] bg-[#fbf2f3] text-[#be1e2e]'
-                      : 'border-[#e3e9f1] bg-white text-[#172033] hover:bg-slate-50'
-                  }`}
-                >
-                  <Crosshair className="h-3.5 w-3.5" />
-                  {drawMode ? '영역 그리는 중 (드래그)' : '영역 추가'}
-                </button>
-              </div>
+        /* Signature PixyNote 50/50 Split-Pane OCR Workbench Card */
+        <div className="overflow-hidden rounded-[16px] border border-[#e3e9f1] bg-white pixy-shadow-lg">
+          <div className="grid grid-cols-1 divide-y divide-[#e3e9f1] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+            {/* LEFT PANE: PDF / Image Viewer with 8-handle Boxes & Floating Dark Action Bar */}
+            <div className="flex flex-col">
+              {/* Left Pane Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e9f1] px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eff6ff] text-[#1d4ed8]">
+                    <FileText className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-[#172033]">
+                      {activePage.name}
+                    </div>
+                    <div className="text-[11px] text-[#667085]">
+                      감지된 문항 {activePage.regions.length}개 · OCR 완료 {questions.length}개
+                    </div>
+                  </div>
+                </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={!selectedRegion || Boolean(ocrProgress)}
-                  onClick={() => selectedRegion && void runOcrForRegions([selectedRegion])}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#be1e2e] bg-[#fbf2f3] px-3 py-1.5 text-xs font-semibold text-[#be1e2e] transition hover:bg-[#be1e2e] hover:text-white disabled:opacity-40"
-                >
-                  <ScanLine className="h-3.5 w-3.5" />
-                  선택 문항 OCR
-                </button>
-                <button
-                  type="button"
-                  disabled={activePage.regions.length === 0 || Boolean(ocrProgress)}
-                  onClick={() => void runOcrForRegions(activePage.regions)}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#be1e2e] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#921825] disabled:opacity-40"
-                >
-                  {ocrProgress ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      OCR ({ocrProgress.done}/{ocrProgress.total})
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-3.5 w-3.5" />
-                      전체 일괄 OCR ({activePage.regions.length})
-                    </>
-                  )}
-                </button>
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,image/png,image/jpeg,image/webp"
-                multiple
-                className="hidden"
-                onChange={(e) => {
-                  void handleFiles(e.target.files);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-
-            {/* Page Switcher Tabs */}
-            {pages.length > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                {pages.map((page, idx) => (
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
-                    key={page.id}
                     type="button"
-                    onClick={() => {
-                      setActivePageIndex(idx);
-                      setSelectedRegionId(page.regions[0]?.id ?? null);
-                    }}
-                    className={`flex shrink-0 items-center gap-2 rounded-[10px] border px-3 py-1.5 text-xs font-medium transition ${
-                      idx === activePageIndex
-                        ? 'border-[#be1e2e] bg-[#fbf2f3] text-[#be1e2e]'
-                        : 'border-[#e3e9f1] bg-white text-[#667085] hover:bg-slate-50'
+                    onClick={() => setDrawMode((m) => !m)}
+                    className={`inline-flex items-center gap-1 rounded-[8px] border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      drawMode
+                        ? 'border-[#1d4ed8] bg-[#1d4ed8] text-white'
+                        : 'border-[#bae6fd] bg-[#f0f9ff] text-[#0369a1] hover:bg-[#e0f2fe]'
                     }`}
                   >
-                    <ImageIcon className="h-3.5 w-3.5" />
-                    {page.name} ({page.regions.length})
+                    <Crosshair className="h-3.5 w-3.5" />
+                    {drawMode ? '드래그로 그리기' : '+ 영역 추가'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDetecting}
+                    onClick={handleDetectRegions}
+                    className="inline-flex items-center gap-1 rounded-[8px] border border-[#e3e9f1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1d4ed8] transition hover:bg-[#eff6ff] disabled:opacity-50"
+                  >
+                    {isDetecting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Wand2 className="h-3.5 w-3.5" />
+                    )}
+                    AI 감지
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-[8px] border border-[#e3e9f1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172033] transition hover:bg-slate-50"
+                  >
+                    <Upload className="h-3.5 w-3.5" />내 파일 업로드
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,image/png,image/jpeg,image/webp"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleFiles(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Left Pane Canvas Stage */}
+              <div className="flex-1 bg-[#f1f5f9] p-4 sm:p-5">
+                <div
+                  ref={stageRef}
+                  onPointerDown={handleStagePointerDown}
+                  onPointerMove={handleStagePointerMove}
+                  onPointerUp={handleStagePointerUp}
+                  className={`relative mx-auto w-full max-w-[560px] select-none rounded-md bg-white shadow-md ${
+                    drawMode ? 'cursor-crosshair' : 'cursor-default'
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activePage.dataUrl}
+                    alt={activePage.name}
+                    draggable={false}
+                    className="block h-auto w-full rounded-md select-none"
+                  />
+
+                  {activePage.regions.map((region) => {
+                    const [x1, y1, x2, y2] = region.bbox;
+                    const isSelected = region.id === effectiveSelectedId;
+                    const isDone = region.status === 'done';
+                    return (
+                      <div
+                        key={region.id}
+                        onPointerDown={(e) => handleRegionPointerDown(e, region)}
+                        style={{
+                          left: `${x1 * 100}%`,
+                          top: `${y1 * 100}%`,
+                          width: `${(x2 - x1) * 100}%`,
+                          height: `${(y2 - y1) * 100}%`,
+                        }}
+                        className={`absolute rounded-md border-2 transition-colors ${
+                          isSelected
+                            ? 'z-20 cursor-move border-[#1d4ed8] bg-[#1d4ed8]/10'
+                            : isDone
+                              ? 'z-10 cursor-pointer border-emerald-500/80 bg-emerald-500/8 hover:bg-emerald-500/14'
+                              : 'z-10 cursor-pointer border-[#38bdf8] bg-[#0ea5e9]/8 hover:bg-[#0ea5e9]/15'
+                        }`}
+                      >
+                        {/* Corner Number Badge */}
+                        <div
+                          className={`absolute -top-6 left-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs ${
+                            isSelected
+                              ? 'bg-[#1d4ed8]'
+                              : isDone
+                                ? 'bg-emerald-600'
+                                : 'bg-[#0284c7]'
+                          }`}
+                        >
+                          <span>{region.number}</span>
+                          {region.status === 'processing' && (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          )}
+                          {region.status === 'done' && <CheckCircle2 className="h-3 w-3" />}
+                        </div>
+
+                        {/* PixyNote Signature Floating Dark Action Pill on Active Box */}
+                        {isSelected && !drawMode && (
+                          <div
+                            onPointerDown={(e) => e.stopPropagation()}
+                            className="absolute -top-11 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-[10px] bg-[#172033] p-1 text-white shadow-lg"
+                          >
+                            <button
+                              type="button"
+                              disabled={Boolean(ocrProgress)}
+                              onClick={() => void runOcrForRegions([region])}
+                              className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#1d4ed8] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#2563eb] disabled:opacity-50"
+                            >
+                              <ScanLine className="h-3 w-3" />
+                              {region.number}번 문항 인식하기
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRegion(region.id)}
+                              className="inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11px] font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              삭제
+                            </button>
+                          </div>
+                        )}
+
+                        {/* 8-directional Resize Handles */}
+                        {isSelected &&
+                          !drawMode &&
+                          HANDLES.map((h) => (
+                            <div
+                              key={h.id}
+                              onPointerDown={(e) => handleRegionPointerDown(e, region, h.id)}
+                              style={{ cursor: h.cursor }}
+                              className={`absolute h-3 w-3 rounded-full border-2 border-[#1d4ed8] bg-white shadow ${h.className}`}
+                            />
+                          ))}
+                      </div>
+                    );
+                  })}
+
+                  {draftDrawBox && (
+                    <div
+                      style={{
+                        left: `${draftDrawBox[0] * 100}%`,
+                        top: `${draftDrawBox[1] * 100}%`,
+                        width: `${(draftDrawBox[2] - draftDrawBox[0]) * 100}%`,
+                        height: `${(draftDrawBox[3] - draftDrawBox[1]) * 100}%`,
+                      }}
+                      className="pointer-events-none absolute z-30 rounded-md border-2 border-dashed border-[#1d4ed8] bg-[#1d4ed8]/12"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* Left Pane Footer Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e3e9f1] bg-white px-4 py-2.5 text-xs">
+                <span className="text-[11px] text-[#667085]">
+                  PDF 다중 페이지 · PNG / JPG / WebP 지원
+                </span>
+                <div className="flex items-center gap-2">
+                  {pages.length > 1 && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={activePageIndex <= 0}
+                        onClick={() => setActivePageIndex((i) => Math.max(0, i - 1))}
+                        className="rounded-md border border-[#e3e9f1] p-1 text-[#667085] hover:bg-slate-50 disabled:opacity-35"
+                        aria-label="이전 페이지"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="px-1.5 font-semibold text-[#172033]">
+                        {activePageIndex + 1} / {pages.length}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={activePageIndex >= pages.length - 1}
+                        onClick={() =>
+                          setActivePageIndex((i) => Math.min(pages.length - 1, i + 1))
+                        }
+                        className="rounded-md border border-[#e3e9f1] p-1 text-[#667085] hover:bg-slate-50 disabled:opacity-35"
+                        aria-label="다음 페이지"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={activePage.regions.length === 0 || Boolean(ocrProgress)}
+                    onClick={() => void runOcrForRegions(activePage.regions)}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#1d4ed8] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#1e40af] disabled:opacity-40"
+                  >
+                    {ocrProgress ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        인식 중 ({ocrProgress.done}/{ocrProgress.total})
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5" />
+                        전체 일괄 인식 ({activePage.regions.length})
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT PANE: PixyNote-style Instant Recognition Result Editor */}
+            <div className="flex flex-col bg-white">
+              {/* Right Pane Header */}
+              <div className="flex items-center justify-between border-b border-[#e3e9f1] px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f0f9ff] text-[#0284c7]">
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                  <span className="text-sm font-extrabold text-[#172033]">인식 결과 편집</span>
+                  {linkedQuestion && (
+                    <span className="rounded-full bg-[#eff6ff] px-2 py-0.5 text-[11px] font-bold text-[#1d4ed8]">
+                      {linkedQuestion.number}번 · {linkedQuestion.score}점
+                    </span>
+                  )}
+                </div>
+
+                {questions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onGoNext}
+                    className="inline-flex items-center gap-1 rounded-[8px] bg-[#172033] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#1e3354]"
+                  >
+                    상세 편집·쌍둥이 ({questions.length})
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Toolbar Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e9f1] bg-[#fafbfc] px-4 py-2 text-xs">
+                <div className="flex flex-wrap items-center gap-1">
+                  {QUICK_MATH_TOOLS.map((tool) => (
+                    <button
+                      key={tool.label}
+                      type="button"
+                      disabled={!linkedQuestion}
+                      onClick={() => insertSnippet(tool.snippet)}
+                      className="rounded-md px-2 py-1 text-[11px] font-semibold text-[#475467] transition hover:bg-[#eff6ff] hover:text-[#1d4ed8] disabled:opacity-40"
+                    >
+                      {tool.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!linkedQuestion || Boolean(aiBusy)}
+                    onClick={() => void handleQuickAi('explanation')}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#eff6ff] px-2 py-1 text-[11px] font-bold text-[#1d4ed8] transition hover:bg-[#dbeafe] disabled:opacity-40"
+                  >
+                    {aiBusy === 'explanation' ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <BookOpen className="h-3 w-3" />
+                    )}
+                    AI 해설
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!linkedQuestion || Boolean(aiBusy)}
+                    onClick={() => void handleQuickAi('hint')}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] px-2 py-1 text-[11px] font-bold text-[#0284c7] transition hover:bg-[#e0f2fe] disabled:opacity-40"
+                  >
+                    {aiBusy === 'hint' ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Lightbulb className="h-3 w-3" />
+                    )}
+                    AI 힌트
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!linkedQuestion}
+                    onClick={() =>
+                      linkedQuestion && updateLinkedQuestion({ stem: '', boxContent: '' })
+                    }
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-[#667085] hover:bg-slate-100 hover:text-[#172033] disabled:opacity-40"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    초기화
+                  </button>
+                </div>
+              </div>
+
+              {/* Sub-tabs (문제 / 해설·정답 / 미리보기) */}
+              <div className="flex items-center gap-5 border-b border-[#e3e9f1] px-5 pt-2.5 text-xs font-bold">
+                {(
+                  [
+                    { id: 'question', label: '문제' },
+                    { id: 'solution', label: '정답 · 해설' },
+                    { id: 'preview', label: 'KaTeX 미리보기' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setEditorTab(tab.id)}
+                    className={`border-b-2 pb-2.5 transition ${
+                      editorTab === tab.id
+                        ? 'border-[#1d4ed8] text-[#1d4ed8]'
+                        : 'border-transparent text-[#667085] hover:text-[#172033]'
+                    }`}
+                  >
+                    {tab.label}
                   </button>
                 ))}
               </div>
-            )}
 
-            {/* Interactive Bounding Box Canvas */}
-            <div className="overflow-hidden rounded-[16px] border border-[#e3e9f1] bg-slate-100 p-3">
-              <div
-                ref={stageRef}
-                onPointerDown={handleStagePointerDown}
-                onPointerMove={handleStagePointerMove}
-                onPointerUp={handleStagePointerUp}
-                className={`relative mx-auto w-full max-w-[820px] select-none overflow-hidden rounded-lg bg-white shadow-md ${
-                  drawMode ? 'cursor-crosshair' : 'cursor-default'
-                }`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={activePage.dataUrl}
-                  alt={activePage.name}
-                  draggable={false}
-                  className="block h-auto w-full select-none"
-                />
-
-                {/* Existing regions */}
-                {activePage.regions.map((region) => {
-                  const [x1, y1, x2, y2] = region.bbox;
-                  const isSelected = region.id === selectedRegionId;
-                  const isDone = region.status === 'done';
-                  return (
-                    <div
-                      key={region.id}
-                      onPointerDown={(e) => handleRegionPointerDown(e, region)}
-                      style={{
-                        left: `${x1 * 100}%`,
-                        top: `${y1 * 100}%`,
-                        width: `${(x2 - x1) * 100}%`,
-                        height: `${(y2 - y1) * 100}%`,
-                      }}
-                      className={`absolute rounded-md border-2 transition-colors ${
-                        isSelected
-                          ? 'z-20 cursor-move border-[#be1e2e] bg-[#be1e2e]/10 shadow-sm'
-                          : isDone
-                            ? 'z-10 cursor-pointer border-emerald-600/80 bg-emerald-500/10 hover:bg-emerald-500/15'
-                            : 'z-10 cursor-pointer border-[#2f68c5]/80 bg-[#2f68c5]/8 hover:bg-[#2f68c5]/15'
-                      }`}
-                    >
-                      <div
-                        className={`absolute -top-6 left-0 flex items-center gap-1 rounded-t-md px-2 py-0.5 text-[11px] font-bold text-white shadow ${
-                          isSelected
-                            ? 'bg-[#be1e2e]'
-                            : isDone
-                              ? 'bg-emerald-600'
-                              : 'bg-[#2f68c5]'
-                        }`}
+              {/* Right Pane Workspace Body */}
+              <div className="flex-1 p-5">
+                {!linkedQuestion ? (
+                  <div className="flex h-full min-h-[380px] flex-col items-start justify-between">
+                    <p className="text-sm text-[#98a2b3]">
+                      인식한 문항이 여기에 표시돼요.
+                    </p>
+                    <div className="w-full rounded-[12px] border border-dashed border-[#bfdbfe] bg-[#f8fbff] p-4 text-center">
+                      <p className="text-xs text-[#475467]">
+                        왼쪽 시험지 상자 위의{' '}
+                        <strong className="text-[#1d4ed8]">
+                          [{selectedRegion?.number ?? 1}번 문항 인식하기]
+                        </strong>{' '}
+                        또는 아래 버튼을 눌러 수식 OCR을 바로 체험해 보세요.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={!selectedRegion || Boolean(ocrProgress)}
+                        onClick={() =>
+                          selectedRegion && void runOcrForRegions([selectedRegion])
+                        }
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-[8px] bg-[#1d4ed8] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1e40af] disabled:opacity-40"
                       >
-                        <span>{region.number}번</span>
-                        {region.status === 'processing' && (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        )}
-                        {region.status === 'done' && <CheckCircle2 className="h-3 w-3" />}
-                      </div>
-
-                      {isSelected &&
-                        !drawMode &&
-                        HANDLES.map((h) => (
-                          <div
-                            key={h.id}
-                            onPointerDown={(e) => handleRegionPointerDown(e, region, h.id)}
-                            style={{ cursor: h.cursor }}
-                            className={`absolute h-3 w-3 rounded-full border-2 border-[#be1e2e] bg-white shadow ${h.className}`}
-                          />
-                        ))}
+                        <ScanLine className="h-3.5 w-3.5" />
+                        {selectedRegion?.number ?? 1}번 문항 지금 인식하기
+                      </button>
                     </div>
-                  );
-                })}
+                  </div>
+                ) : editorTab === 'question' ? (
+                  <div className="space-y-4">
+                    <div>
+                      <textarea
+                        ref={stemInputRef}
+                        rows={5}
+                        value={linkedQuestion.stem}
+                        onChange={(e) => updateLinkedQuestion({ stem: e.target.value })}
+                        placeholder="발문과 LaTeX 수식($...$, $$...$$)을 입력하세요."
+                        className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15"
+                      />
+                    </div>
 
-                {/* Active drawing draft box */}
-                {draftDrawBox && (
-                  <div
-                    style={{
-                      left: `${draftDrawBox[0] * 100}%`,
-                      top: `${draftDrawBox[1] * 100}%`,
-                      width: `${(draftDrawBox[2] - draftDrawBox[0]) * 100}%`,
-                      height: `${(draftDrawBox[3] - draftDrawBox[1]) * 100}%`,
-                    }}
-                    className="pointer-events-none absolute z-30 rounded-md border-2 border-dashed border-[#be1e2e] bg-[#be1e2e]/15"
-                  />
+                    {linkedQuestion.boxKind !== 'none' && (
+                      <div className="rounded-[10px] border border-[#bfdbfe] bg-[#f8fbff] p-3">
+                        <div className="mb-1 text-[11px] font-bold text-[#1d4ed8]">
+                          &lt; {linkedQuestion.boxKind} &gt;
+                        </div>
+                        <textarea
+                          rows={3}
+                          value={linkedQuestion.boxContent}
+                          onChange={(e) =>
+                            updateLinkedQuestion({ boxContent: e.target.value })
+                          }
+                          className="w-full rounded-lg border border-[#e3e9f1] bg-white p-2 font-mono text-xs text-[#172033] outline-none focus:border-[#1d4ed8]"
+                        />
+                      </div>
+                    )}
+
+                    {/* Instant Live Preview Strip */}
+                    <div className="rounded-[12px] border border-[#e3e9f1] bg-[#fafbfc] p-4 text-sm text-[#172033]">
+                      <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-[#1d4ed8]">
+                        <span>실시간 수식 렌더</span>
+                        <span className="text-[#667085]">{linkedQuestion.topic}</span>
+                      </div>
+                      <MathText text={linkedQuestion.stem} />
+                      {linkedQuestion.boxKind !== 'none' &&
+                        linkedQuestion.boxContent.trim() && (
+                          <div className="mt-2.5 rounded-lg border border-slate-300 bg-white p-3 text-xs">
+                            <div className="mb-1 text-center font-bold">
+                              &lt; {linkedQuestion.boxKind} &gt;
+                            </div>
+                            <MathText text={linkedQuestion.boxContent} />
+                          </div>
+                        )}
+                      {linkedQuestion.type === 'multiple_choice' &&
+                        linkedQuestion.choices.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                            {linkedQuestion.choices.map((c, idx) => (
+                              <span key={idx} className="inline-flex items-baseline gap-1">
+                                <strong>{CIRCLED_NUMBERS[idx]}</strong>
+                                <MathText text={c} inline />
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                ) : editorTab === 'solution' ? (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#172033]">정답</label>
+                      <input
+                        type="text"
+                        value={linkedQuestion.answer}
+                        onChange={(e) => updateLinkedQuestion({ answer: e.target.value })}
+                        className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs font-bold text-[#1d4ed8] outline-none focus:border-[#1d4ed8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#172033]">
+                        단계별 해설
+                      </label>
+                      <textarea
+                        rows={5}
+                        value={linkedQuestion.explanation}
+                        onChange={(e) =>
+                          updateLinkedQuestion({ explanation: e.target.value })
+                        }
+                        className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#1d4ed8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#172033]">힌트</label>
+                      <input
+                        type="text"
+                        value={linkedQuestion.hint}
+                        onChange={(e) => updateLinkedQuestion({ hint: e.target.value })}
+                        className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#1d4ed8]"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4 rounded-[12px] border border-[#e3e9f1] bg-[#fafbfc] p-5 text-sm">
+                    <div className="flex items-start gap-2">
+                      <span className="font-extrabold text-[#1d4ed8]">
+                        {linkedQuestion.number}.
+                      </span>
+                      <div className="flex-1">
+                        <MathText text={linkedQuestion.stem} />
+                      </div>
+                    </div>
+                    {linkedQuestion.boxKind !== 'none' &&
+                      linkedQuestion.boxContent.trim() && (
+                        <div className="rounded-lg border border-slate-400 bg-white p-3.5 text-xs">
+                          <div className="mb-1.5 text-center font-bold">
+                            &lt; {linkedQuestion.boxKind} &gt;
+                          </div>
+                          <MathText text={linkedQuestion.boxContent} />
+                        </div>
+                      )}
+                    {linkedQuestion.type === 'multiple_choice' &&
+                      linkedQuestion.choices.length > 0 && (
+                        <div className="grid grid-cols-2 gap-2 pt-1 text-xs sm:grid-cols-3">
+                          {linkedQuestion.choices.map((c, idx) => (
+                            <div key={idx} className="flex items-baseline gap-1">
+                              <strong>{CIRCLED_NUMBERS[idx]}</strong>
+                              <MathText text={c} inline />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    <div className="rounded-lg bg-[#eff6ff] p-3.5 text-xs">
+                      <div className="font-extrabold text-[#1d4ed8]">
+                        [정답] <MathText text={linkedQuestion.answer || '-'} inline />
+                      </div>
+                      {linkedQuestion.explanation && (
+                        <div className="mt-2 text-[#172033]">
+                          <MathText text={linkedQuestion.explanation} />
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
           </div>
-
-          {/* Right: Detected Regions Inspector */}
-          <div className="space-y-4 lg:col-span-4">
-            <div className="rounded-[16px] border border-[#e3e9f1] bg-white p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#172033]">
-                  감지된 문항 영역 ({activePage.regions.length})
-                </h3>
-                <span className="text-xs text-[#667085]">
-                  OCR 완료 {questions.length}문항
-                </span>
-              </div>
-
-              {activePage.regions.length === 0 ? (
-                <p className="mt-4 rounded-[10px] bg-[#fafbfc] p-4 text-center text-xs leading-relaxed text-[#667085]">
-                  상단의 <strong>[AI 문항 자동 감지]</strong>를 누르거나{' '}
-                  <strong>[영역 추가]</strong>로 문항 영역을 직접 드래그해 지정하세요.
-                </p>
-              ) : (
-                <div className="mt-3 max-h-[540px] space-y-2.5 overflow-y-auto pr-1">
-                  {activePage.regions.map((region) => {
-                    const isSelected = region.id === selectedRegionId;
-                    return (
-                      <div
-                        key={region.id}
-                        onClick={() => setSelectedRegionId(region.id)}
-                        className={`cursor-pointer rounded-[12px] border p-2.5 transition ${
-                          isSelected
-                            ? 'border-[#be1e2e] bg-[#fbf2f3]/60'
-                            : 'border-[#e3e9f1] bg-[#fafbfc] hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#172033] text-xs font-bold text-white">
-                              {region.number}
-                            </span>
-                            <span className="text-xs font-semibold text-[#172033]">
-                              {region.status === 'done'
-                                ? 'OCR 완료'
-                                : region.status === 'processing'
-                                  ? '인식 중...'
-                                  : region.status === 'error'
-                                    ? '인식 실패'
-                                    : 'OCR 대기'}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void runOcrForRegions([region]);
-                              }}
-                              className="rounded-md bg-white px-2 py-1 text-[11px] font-semibold text-[#2f68c5] ring-1 ring-[#e3e9f1] hover:bg-[#f1f5fd]"
-                            >
-                              OCR
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteRegion(region.id);
-                              }}
-                              className="rounded-md p-1 text-[#667085] hover:bg-red-50 hover:text-[#be1e2e]"
-                              aria-label="영역 삭제"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {region.croppedDataUrl && (
-                          <div className="mt-2 overflow-hidden rounded-lg border border-[#e3e9f1] bg-white p-1.5">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={region.croppedDataUrl}
-                              alt={`${region.number}번 크롭 미리보기`}
-                              className="max-h-28 w-full object-contain"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {questions.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onGoNext}
-                  className="mt-4 w-full rounded-[10px] bg-[#172033] py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-                >
-                  2단계: 문항·수식 편집으로 이동 ({questions.length}문항) →
-                </button>
-              )}
-            </div>
-          </div>
         </div>
       )}
-    </div>
+
+      <p className="mt-4 text-center text-xs text-[#667085]">
+        업로드한 파일은 OCR 처리 및 브라우저 편집 용도로만 사용되며 외부에 공개되지 않습니다.
+      </p>
+    </section>
   );
 }

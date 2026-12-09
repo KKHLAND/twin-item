@@ -186,7 +186,7 @@ export function Step2QuestionEditor({
               <button
                 type="button"
                 onClick={handleAddBlankQuestion}
-                className="inline-flex items-center gap-1 rounded-[8px] bg-[#fbf2f3] px-2.5 py-1 text-xs font-semibold text-[#be1e2e] transition hover:bg-[#be1e2e] hover:text-white"
+                className="inline-flex items-center gap-1 rounded-[8px] bg-[#eff6ff] px-2.5 py-1 text-xs font-semibold text-[#1d4ed8] transition hover:bg-[#1d4ed8] hover:text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 문항 추가
@@ -208,7 +208,7 @@ export function Step2QuestionEditor({
                       onClick={() => setSelectedId(q.id)}
                       className={`group cursor-pointer rounded-[12px] border p-3 transition ${
                         isActive
-                          ? 'border-[#be1e2e] bg-[#fbf2f3]/65 shadow-xs'
+                          ? 'border-[#1d4ed8] bg-[#eff6ff]/65 shadow-xs'
                           : 'border-[#e3e9f1] bg-[#fafbfc] hover:border-slate-300'
                       }`}
                     >
@@ -217,7 +217,7 @@ export function Step2QuestionEditor({
                           <span
                             className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${
                               isActive
-                                ? 'bg-[#be1e2e] text-white'
+                                ? 'bg-[#1d4ed8] text-white'
                                 : 'bg-[#172033] text-white'
                             }`}
                           >
@@ -226,7 +226,7 @@ export function Step2QuestionEditor({
                           <span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-[#475467] ring-1 ring-[#e3e9f1]">
                             {q.score}점
                           </span>
-                          <span className="rounded bg-[#f1f5fd] px-1.5 py-0.5 text-[11px] font-semibold text-[#2f68c5]">
+                          <span className="rounded bg-[#f0f9ff] px-1.5 py-0.5 text-[11px] font-semibold text-[#0284c7]">
                             {q.difficulty}
                           </span>
                         </div>
@@ -236,7 +236,7 @@ export function Step2QuestionEditor({
                             e.stopPropagation();
                             handleDeleteQuestion(q.id);
                           }}
-                          className="rounded p-1 text-[#667085] opacity-0 transition hover:bg-red-50 hover:text-[#be1e2e] group-hover:opacity-100"
+                          className="rounded p-1 text-[#667085] opacity-0 transition hover:bg-blue-50 hover:text-[#1d4ed8] group-hover:opacity-100"
                           aria-label="문항 삭제"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -255,7 +255,7 @@ export function Step2QuestionEditor({
               <button
                 type="button"
                 onClick={onGoNext}
-                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#2f68c5] py-2.5 text-sm font-semibold text-white transition hover:bg-[#2454a3]"
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#0284c7] py-2.5 text-sm font-semibold text-white transition hover:bg-[#0369a1]"
               >
                 3단계: 쌍둥이 시험지 생성
                 <ArrowRight className="h-4 w-4" />
@@ -272,7 +272,7 @@ export function Step2QuestionEditor({
               <button
                 type="button"
                 onClick={handleAddBlankQuestion}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-[10px] bg-[#be1e2e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#921825]"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-[10px] bg-[#1d4ed8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1e40af]"
               >
                 <Plus className="h-4 w-4" />첫 문항 만들기
               </button>
@@ -314,7 +314,7 @@ export function Step2QuestionEditor({
                 {/* Real-time KaTeX Render Card */}
                 <div className="rounded-[16px] border border-[#e3e9f1] bg-white p-5">
                   <div className="mb-3 flex items-center justify-between border-b border-[#e3e9f1] pb-2.5">
-                    <span className="text-xs font-bold text-[#be1e2e]">
+                    <span className="text-xs font-bold text-[#1d4ed8]">
                       실시간 KaTeX 수식 미리보기
                     </span>
                     <span className="text-xs text-[#667085]">
@@ -366,19 +366,19 @@ export function Step2QuestionEditor({
                   </div>
 
                   {/* Answer / Solution preview */}
-                  <div className="mt-4 space-y-2 rounded-[12px] bg-[#f1f5fd]/75 p-3.5 text-xs">
-                    <div className="flex items-center gap-2 font-bold text-[#2f68c5]">
+                  <div className="mt-4 space-y-2 rounded-[12px] bg-[#f0f9ff]/75 p-3.5 text-xs">
+                    <div className="flex items-center gap-2 font-bold text-[#0284c7]">
                       <span>[정답]</span>
                       <MathText text={activeQuestion.answer || '미입력'} inline />
                     </div>
                     {activeQuestion.explanation && (
-                      <div className="border-t border-[#2f68c5]/15 pt-2 text-[#172033]">
+                      <div className="border-t border-[#0284c7]/15 pt-2 text-[#172033]">
                         <div className="mb-1 font-semibold text-[#475467]">[해설]</div>
                         <MathText text={activeQuestion.explanation} />
                       </div>
                     )}
                     {activeQuestion.hint && (
-                      <div className="border-t border-[#2f68c5]/15 pt-2 text-[#475467]">
+                      <div className="border-t border-[#0284c7]/15 pt-2 text-[#475467]">
                         <span className="font-semibold">[힌트] </span>
                         <MathText text={activeQuestion.hint} inline />
                       </div>
@@ -405,7 +405,7 @@ export function Step2QuestionEditor({
                               : activeQuestion.choices,
                         });
                       }}
-                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-2.5 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#2f68c5]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-2.5 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#0284c7]"
                     >
                       <option value="multiple_choice">객관식 5지선다</option>
                       <option value="short_answer">단답형</option>
@@ -423,7 +423,7 @@ export function Step2QuestionEditor({
                       onChange={(e) =>
                         updateQuestion({ score: Number.parseFloat(e.target.value) || 3 })
                       }
-                      className="w-full rounded-[10px] border border-[#e3e9f1] px-2.5 py-2 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] px-2.5 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                     />
                   </div>
                   <div>
@@ -433,7 +433,7 @@ export function Step2QuestionEditor({
                       onChange={(e) =>
                         updateQuestion({ difficulty: e.target.value as DifficultyLevel })
                       }
-                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-2.5 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#2f68c5]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-2.5 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#0284c7]"
                     >
                       {DIFFICULTY_LEVELS.map((d) => (
                         <option key={d} value={d}>
@@ -448,7 +448,7 @@ export function Step2QuestionEditor({
                       type="text"
                       value={activeQuestion.topic}
                       onChange={(e) => updateQuestion({ topic: e.target.value })}
-                      className="w-full rounded-[10px] border border-[#e3e9f1] px-2.5 py-2 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] px-2.5 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                     />
                   </div>
                 </div>
@@ -470,7 +470,7 @@ export function Step2QuestionEditor({
                           notify('발문에 [3점] 형태의 배점 표기가 없습니다.', 'info');
                         }
                       }}
-                      className="text-[11px] font-medium text-[#2f68c5] hover:underline"
+                      className="text-[11px] font-medium text-[#0284c7] hover:underline"
                     >
                       발문에서 배점 자동 추출
                     </button>
@@ -481,7 +481,7 @@ export function Step2QuestionEditor({
                         key={s.label}
                         type="button"
                         onClick={() => insertLatexAtCursor(s.code)}
-                        className="rounded-md border border-[#e3e9f1] bg-[#fafbfc] px-2 py-1 text-[11px] font-medium text-[#475467] transition hover:border-[#2f68c5] hover:bg-[#f1f5fd] hover:text-[#2f68c5]"
+                        className="rounded-md border border-[#e3e9f1] bg-[#fafbfc] px-2 py-1 text-[11px] font-medium text-[#475467] transition hover:border-[#0284c7] hover:bg-[#f0f9ff] hover:text-[#0284c7]"
                       >
                         {s.label}
                       </button>
@@ -492,7 +492,7 @@ export function Step2QuestionEditor({
                     rows={4}
                     value={activeQuestion.stem}
                     onChange={(e) => updateQuestion({ stem: e.target.value })}
-                    className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#2f68c5] focus:ring-2 focus:ring-[#2f68c5]/15"
+                    className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
                   />
                 </div>
 
@@ -523,7 +523,7 @@ export function Step2QuestionEditor({
                       value={activeQuestion.boxContent}
                       onChange={(e) => updateQuestion({ boxContent: e.target.value })}
                       placeholder="ㄱ. ...&#10;ㄴ. ...&#10;ㄷ. ..."
-                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white p-2.5 font-mono text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] bg-white p-2.5 font-mono text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                     />
                   )}
                 </div>
@@ -544,7 +544,7 @@ export function Step2QuestionEditor({
                             type="text"
                             value={activeQuestion.choices[idx] ?? ''}
                             onChange={(e) => handleChoiceChange(idx, e.target.value)}
-                            className="w-full rounded-[8px] border border-[#e3e9f1] px-2 py-1.5 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                            className="w-full rounded-[8px] border border-[#e3e9f1] px-2 py-1.5 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                           />
                         </div>
                       ))}
@@ -561,7 +561,7 @@ export function Step2QuestionEditor({
                       value={activeQuestion.answer}
                       onChange={(e) => updateQuestion({ answer: e.target.value })}
                       placeholder="예: ③ 또는 27"
-                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs font-semibold text-[#be1e2e] outline-none focus:border-[#be1e2e]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs font-semibold text-[#1d4ed8] outline-none focus:border-[#1d4ed8]"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -571,7 +571,7 @@ export function Step2QuestionEditor({
                       value={activeQuestion.hint}
                       onChange={(e) => updateQuestion({ hint: e.target.value })}
                       placeholder="풀이 방향을 열어주는 한 줄 힌트"
-                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                      className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                     />
                   </div>
                 </div>
@@ -582,13 +582,13 @@ export function Step2QuestionEditor({
                     rows={4}
                     value={activeQuestion.explanation}
                     onChange={(e) => updateQuestion({ explanation: e.target.value })}
-                    className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#2f68c5]"
+                    className="w-full rounded-[10px] border border-[#e3e9f1] p-3 font-mono text-xs leading-relaxed text-[#172033] outline-none focus:border-[#0284c7]"
                   />
                 </div>
 
                 {/* Per-item AI Command Bar */}
-                <div className="rounded-[12px] border border-[#2f68c5]/25 bg-[#f1f5fd]/70 p-3.5">
-                  <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#2f68c5]">
+                <div className="rounded-[12px] border border-[#0284c7]/25 bg-[#f0f9ff]/70 p-3.5">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#0284c7]">
                     <Sparkles className="h-3.5 w-3.5" />
                     문항별 AI 교사 조교
                   </div>
@@ -597,14 +597,14 @@ export function Step2QuestionEditor({
                     value={aiInstruction}
                     onChange={(e) => setAiInstruction(e.target.value)}
                     placeholder="선택 지시사항 (예: 중학생도 이해할 수 있게 단계를 더 친절하게 풀어줘)"
-                    className="mb-2.5 w-full rounded-[8px] border border-[#e3e9f1] bg-white px-3 py-1.5 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                    className="mb-2.5 w-full rounded-[8px] border border-[#e3e9f1] bg-white px-3 py-1.5 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                   />
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={Boolean(aiBusy)}
                       onClick={() => void handleAiAssist('explanation')}
-                      className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#2f68c5] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2454a3] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#0284c7] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0369a1] disabled:opacity-50"
                     >
                       {aiBusy === 'explanation' ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -617,7 +617,7 @@ export function Step2QuestionEditor({
                       type="button"
                       disabled={Boolean(aiBusy)}
                       onClick={() => void handleAiAssist('hint')}
-                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#2f68c5] bg-white px-3 py-1.5 text-xs font-semibold text-[#2f68c5] transition hover:bg-[#f1f5fd] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#0284c7] bg-white px-3 py-1.5 text-xs font-semibold text-[#0284c7] transition hover:bg-[#f0f9ff] disabled:opacity-50"
                     >
                       {aiBusy === 'hint' ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -128,11 +128,11 @@ export function Step3TwinStudio({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#f1f5fd] text-[#2f68c5]">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#f0f9ff] text-[#0284c7]">
                 <Layers className="h-4 w-4" />
               </span>
               <h2 className="text-lg font-bold text-[#172033]">쌍둥이 시험지 생성 스튜디오</h2>
-              <span className="rounded-full bg-[#f1f5fd] px-2.5 py-0.5 text-xs font-bold text-[#2f68c5]">
+              <span className="rounded-full bg-[#f0f9ff] px-2.5 py-0.5 text-xs font-bold text-[#0284c7]">
                 생성 완료 {adoptedCount} / {questions.length}
               </span>
             </div>
@@ -147,7 +147,7 @@ export function Step3TwinStudio({
               type="button"
               disabled={questions.length === 0 || Boolean(batchProgress)}
               onClick={() => void handleBatchGenerate()}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-[#2f68c5] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#2454a3] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-[10px] bg-[#0284c7] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#0369a1] disabled:opacity-50"
             >
               {batchProgress ? (
                 <>
@@ -166,7 +166,7 @@ export function Step3TwinStudio({
               type="button"
               disabled={questions.length === 0}
               onClick={onGoNext}
-              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#be1e2e] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#921825] disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#1d4ed8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e40af] disabled:opacity-40"
             >
               4단계: 시험지 조판·내보내기
               <ArrowRight className="h-4 w-4" />
@@ -187,7 +187,7 @@ export function Step3TwinStudio({
                   title={TWIN_INTENSITY_META[key].description}
                   className={`rounded-[10px] border px-2.5 py-2 text-xs font-semibold transition ${
                     intensity === key
-                      ? 'border-[#2f68c5] bg-[#f1f5fd] text-[#2f68c5]'
+                      ? 'border-[#0284c7] bg-[#f0f9ff] text-[#0284c7]'
                       : 'border-[#e3e9f1] bg-[#fafbfc] text-[#475467] hover:bg-slate-100'
                   }`}
                 >
@@ -204,7 +204,7 @@ export function Step3TwinStudio({
               onChange={(e) =>
                 setTargetDifficulty(e.target.value as DifficultyLevel | 'auto')
               }
-              className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#2f68c5]"
+              className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#0284c7]"
             >
               <option value="auto">원본 난이도 유지</option>
               {DIFFICULTY_LEVELS.map((d) => (
@@ -220,7 +220,7 @@ export function Step3TwinStudio({
             <select
               value={candidateCount}
               onChange={(e) => setCandidateCount(Number(e.target.value))}
-              className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#2f68c5]"
+              className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-2 text-xs font-medium text-[#172033] outline-none focus:border-[#0284c7]"
             >
               <option value={1}>1개 후보</option>
               <option value={2}>2개 후보 비교</option>
@@ -237,7 +237,7 @@ export function Step3TwinStudio({
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
               placeholder="예: 정답이 자연수로 떨어지게 출제"
-              className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+              className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
             />
           </div>
         </div>
@@ -269,7 +269,7 @@ export function Step3TwinStudio({
                   <div className="p-5">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-[#fbf2f3] px-2.5 py-1 text-xs font-bold text-[#be1e2e]">
+                        <span className="rounded-md bg-[#eff6ff] px-2.5 py-1 text-xs font-bold text-[#1d4ed8]">
                           원본 {question.number}번
                         </span>
                         <span className="text-xs font-medium text-[#667085]">
@@ -307,10 +307,10 @@ export function Step3TwinStudio({
                   </div>
 
                   {/* Right: Twin Question Candidate */}
-                  <div className="bg-[#f1f5fd]/35 p-5">
+                  <div className="bg-[#f0f9ff]/35 p-5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-[#2f68c5] px-2.5 py-1 text-xs font-bold text-white">
+                        <span className="rounded-md bg-[#0284c7] px-2.5 py-1 text-xs font-bold text-white">
                           쌍둥이 {question.number}번
                         </span>
                         {pair && pair.candidates.length > 1 && (
@@ -341,7 +341,7 @@ export function Step3TwinStudio({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void generateForQuestion(question)}
-                        className="inline-flex items-center gap-1 rounded-[8px] border border-[#2f68c5] bg-white px-2.5 py-1 text-xs font-semibold text-[#2f68c5] transition hover:bg-[#2f68c5] hover:text-white disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-[8px] border border-[#0284c7] bg-white px-2.5 py-1 text-xs font-semibold text-[#0284c7] transition hover:bg-[#0284c7] hover:text-white disabled:opacity-50"
                       >
                         {isBusy ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -353,7 +353,7 @@ export function Step3TwinStudio({
                     </div>
 
                     {!activeCandidate ? (
-                      <div className="flex min-h-[120px] flex-col items-center justify-center rounded-[12px] border border-dashed border-[#2f68c5]/35 bg-white/75 p-4 text-center">
+                      <div className="flex min-h-[120px] flex-col items-center justify-center rounded-[12px] border border-dashed border-[#0284c7]/35 bg-white/75 p-4 text-center">
                         <p className="text-xs text-[#667085]">
                           아직 생성된 쌍둥이 문항이 없습니다.
                         </p>
@@ -361,7 +361,7 @@ export function Step3TwinStudio({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void generateForQuestion(question)}
-                          className="mt-2.5 inline-flex items-center gap-1.5 rounded-[8px] bg-[#2f68c5] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2454a3]"
+                          className="mt-2.5 inline-flex items-center gap-1.5 rounded-[8px] bg-[#0284c7] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0369a1]"
                         >
                           <Sparkles className="h-3.5 w-3.5" />이 문항 쌍둥이 만들기
                         </button>
@@ -393,14 +393,14 @@ export function Step3TwinStudio({
                           )}
 
                         {activeCandidate.rationale && (
-                          <div className="rounded-[10px] bg-white/90 px-3 py-2 text-xs text-[#475467] ring-1 ring-[#2f68c5]/15">
-                            <span className="font-bold text-[#2f68c5]">변형 의도: </span>
+                          <div className="rounded-[10px] bg-white/90 px-3 py-2 text-xs text-[#475467] ring-1 ring-[#0284c7]/15">
+                            <span className="font-bold text-[#0284c7]">변형 의도: </span>
                             {activeCandidate.rationale}
                           </div>
                         )}
 
-                        <div className="flex items-center justify-between border-t border-[#2f68c5]/15 pt-2.5 text-xs">
-                          <span className="font-bold text-[#2f68c5]">
+                        <div className="flex items-center justify-between border-t border-[#0284c7]/15 pt-2.5 text-xs">
+                          <span className="font-bold text-[#0284c7]">
                             정답: {activeCandidate.answer || '-'} ({activeCandidate.difficulty})
                           </span>
                           <button
@@ -427,7 +427,7 @@ export function Step3TwinStudio({
 
                         {showSol && (
                           <div className="space-y-1.5 rounded-[10px] bg-white p-3 text-xs text-[#172033] ring-1 ring-[#e3e9f1]">
-                            <div className="font-bold text-[#2f68c5]">[단계별 해설]</div>
+                            <div className="font-bold text-[#0284c7]">[단계별 해설]</div>
                             <MathText text={activeCandidate.explanation} />
                             {activeCandidate.hint && (
                               <div className="border-t border-[#e3e9f1] pt-1.5 text-[#667085]">

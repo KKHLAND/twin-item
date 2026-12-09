@@ -44,7 +44,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
       <div className="w-full max-w-lg rounded-[16px] border border-[#e3e9f1] bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#e3e9f1] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#f1f5fd] text-[#2f68c5]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#f0f9ff] text-[#0284c7]">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
@@ -72,7 +72,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-[#172033]">데모 모드 사용</span>
-                <span className="rounded-full bg-[#fbf2f3] px-2 py-0.5 text-[11px] font-semibold text-[#be1e2e]">
+                <span className="rounded-full bg-[#eff6ff] px-2 py-0.5 text-[11px] font-semibold text-[#1d4ed8]">
                   API 키 불필요
                 </span>
               </div>
@@ -87,7 +87,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
               aria-checked={draft.demoMode}
               onClick={() => setDraft((prev) => ({ ...prev, demoMode: !prev.demoMode }))}
               className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors ${
-                draft.demoMode ? 'bg-[#be1e2e]' : 'bg-slate-300'
+                draft.demoMode ? 'bg-[#1d4ed8]' : 'bg-slate-300'
               }`}
             >
               <span
@@ -120,7 +120,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                   }))
                 }
                 placeholder="AIza... (비워두면 서버 .env.local 또는 데모 모드 사용)"
-                className="w-full rounded-[10px] border border-[#e3e9f1] bg-white py-2.5 pl-3.5 pr-10 text-sm text-[#172033] outline-none transition focus:border-[#2f68c5] focus:ring-2 focus:ring-[#2f68c5]/15"
+                className="w-full rounded-[10px] border border-[#e3e9f1] bg-white py-2.5 pl-3.5 pr-10 text-sm text-[#172033] outline-none transition focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
               />
               <button
                 type="button"
@@ -138,7 +138,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, rememberKey: e.target.checked }))
                 }
-                className="rounded border-slate-300 text-[#2f68c5]"
+                className="rounded border-slate-300 text-[#0284c7]"
               />
               이 브라우저(localStorage)에 키 저장 — 공용 PC에서는 체크 해제 권장
             </label>
@@ -154,7 +154,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
               type="text"
               value={draft.model}
               onChange={(e) => setDraft((prev) => ({ ...prev, model: e.target.value }))}
-              className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3.5 py-2 text-sm text-[#172033] outline-none transition focus:border-[#2f68c5] focus:ring-2 focus:ring-[#2f68c5]/15"
+              className="w-full rounded-[10px] border border-[#e3e9f1] bg-white px-3.5 py-2 text-sm text-[#172033] outline-none transition focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/15"
             />
             <div className="flex flex-wrap gap-1.5 pt-1">
               {PRESET_MODELS.map((preset) => (
@@ -164,7 +164,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
                   onClick={() => setDraft((prev) => ({ ...prev, model: preset.id }))}
                   className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                     draft.model === preset.id
-                      ? 'border-[#2f68c5] bg-[#f1f5fd] text-[#2f68c5]'
+                      ? 'border-[#0284c7] bg-[#f0f9ff] text-[#0284c7]'
                       : 'border-[#e3e9f1] bg-white text-[#667085] hover:bg-slate-50'
                   }`}
                 >
@@ -193,7 +193,7 @@ export function SettingsModal({ open, settings, onClose, onSave }: SettingsModal
             </button>
             <button
               type="submit"
-              className="rounded-[10px] bg-[#be1e2e] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#921825]"
+              className="rounded-[10px] bg-[#1d4ed8] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#1e40af]"
             >
               설정 저장
             </button>

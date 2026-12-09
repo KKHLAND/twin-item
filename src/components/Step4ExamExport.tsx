@@ -104,7 +104,7 @@ export function Step4ExamExport({
                   onClick={() => setMetadata((m) => ({ ...m, targetMode: 'twin' }))}
                   className={`rounded-[10px] border py-2 text-xs font-bold transition ${
                     metadata.targetMode === 'twin'
-                      ? 'border-[#2f68c5] bg-[#f1f5fd] text-[#2f68c5]'
+                      ? 'border-[#0284c7] bg-[#f0f9ff] text-[#0284c7]'
                       : 'border-[#e3e9f1] bg-white text-[#667085]'
                   }`}
                 >
@@ -115,7 +115,7 @@ export function Step4ExamExport({
                   onClick={() => setMetadata((m) => ({ ...m, targetMode: 'original' }))}
                   className={`rounded-[10px] border py-2 text-xs font-bold transition ${
                     metadata.targetMode === 'original'
-                      ? 'border-[#be1e2e] bg-[#fbf2f3] text-[#be1e2e]'
+                      ? 'border-[#1d4ed8] bg-[#eff6ff] text-[#1d4ed8]'
                       : 'border-[#e3e9f1] bg-white text-[#667085]'
                   }`}
                 >
@@ -163,7 +163,7 @@ export function Step4ExamExport({
                   type="text"
                   value={metadata.title}
                   onChange={(e) => setMetadata((m) => ({ ...m, title: e.target.value }))}
-                  className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                  className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -173,7 +173,7 @@ export function Step4ExamExport({
                     type="text"
                     value={metadata.subject}
                     onChange={(e) => setMetadata((m) => ({ ...m, subject: e.target.value }))}
-                    className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                    className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                   />
                 </div>
                 <div>
@@ -182,7 +182,7 @@ export function Step4ExamExport({
                     type="text"
                     value={metadata.subtitle}
                     onChange={(e) => setMetadata((m) => ({ ...m, subtitle: e.target.value }))}
-                    className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#2f68c5]"
+                    className="w-full rounded-[10px] border border-[#e3e9f1] px-3 py-2 text-xs text-[#172033] outline-none focus:border-[#0284c7]"
                   />
                 </div>
               </div>
@@ -234,7 +234,7 @@ export function Step4ExamExport({
                   onChange={(e) =>
                     setMetadata((m) => ({ ...m, showAnswerKey: e.target.checked }))
                   }
-                  className="h-4 w-4 accent-[#be1e2e]"
+                  className="h-4 w-4 accent-[#1d4ed8]"
                 />
               </label>
               <label className="flex cursor-pointer items-center justify-between rounded-lg bg-[#fafbfc] px-3 py-2">
@@ -245,7 +245,7 @@ export function Step4ExamExport({
                   onChange={(e) =>
                     setMetadata((m) => ({ ...m, showSolutions: e.target.checked }))
                   }
-                  className="h-4 w-4 accent-[#be1e2e]"
+                  className="h-4 w-4 accent-[#1d4ed8]"
                 />
               </label>
               <label className="flex cursor-pointer items-center justify-between rounded-lg bg-[#fafbfc] px-3 py-2">
@@ -254,7 +254,7 @@ export function Step4ExamExport({
                   type="checkbox"
                   checked={metadata.showHints}
                   onChange={(e) => setMetadata((m) => ({ ...m, showHints: e.target.checked }))}
-                  className="h-4 w-4 accent-[#2f68c5]"
+                  className="h-4 w-4 accent-[#0284c7]"
                 />
               </label>
             </div>
@@ -265,7 +265,7 @@ export function Step4ExamExport({
                 type="button"
                 disabled={printableItems.length === 0}
                 onClick={() => window.print()}
-                className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-[#be1e2e] py-2.5 text-sm font-semibold text-white transition hover:bg-[#921825] disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-[#1d4ed8] py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e40af] disabled:opacity-40"
               >
                 <Printer className="h-4 w-4" />
                 PDF 인쇄 / 저장 (A4)
@@ -276,7 +276,7 @@ export function Step4ExamExport({
                   type="button"
                   disabled={printableItems.length === 0 || Boolean(exporting)}
                   onClick={() => void handleDocxExport()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[#2f68c5] bg-[#f1f5fd] py-2.5 text-xs font-bold text-[#2f68c5] transition hover:bg-[#2f68c5] hover:text-white disabled:opacity-40"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[#0284c7] bg-[#f0f9ff] py-2.5 text-xs font-bold text-[#0284c7] transition hover:bg-[#0284c7] hover:text-white disabled:opacity-40"
                 >
                   {exporting === 'docx' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -327,7 +327,7 @@ export function Step4ExamExport({
                   <h1 className="mt-1 text-2xl font-black tracking-[0.22em] text-[#172033] sm:text-3xl">
                     {metadata.subject}
                   </h1>
-                  <p className="mt-1 text-xs font-semibold text-[#be1e2e]">{metadata.subtitle}</p>
+                  <p className="mt-1 text-xs font-semibold text-[#1d4ed8]">{metadata.subtitle}</p>
                 </div>
                 <div className="rounded border border-[#172033] px-3 py-1.5 text-right text-[11px] font-semibold text-[#172033]">
                   <div>총 {printableItems.length}문항</div>
@@ -422,7 +422,7 @@ export function Step4ExamExport({
                           {printableItems.map((item) => (
                             <tr key={item.number} className="border-b border-slate-200 last:border-0">
                               <td className="px-3 py-2 font-bold">{item.number}번</td>
-                              <td className="px-3 py-2 font-extrabold text-[#be1e2e]">
+                              <td className="px-3 py-2 font-extrabold text-[#1d4ed8]">
                                 <MathText text={item.answer || '-'} inline />
                               </td>
                               <td className="px-3 py-2">{item.score}점</td>
@@ -449,7 +449,7 @@ export function Step4ExamExport({
                           className="exam-question-card rounded-lg border border-[#e3e9f1] bg-[#fafbfc] p-4 text-xs"
                         >
                           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-extrabold text-[#2f68c5]">
+                            <span className="font-extrabold text-[#0284c7]">
                               {item.number}번 · 정답:{' '}
                               <MathText text={item.answer || '-'} inline />
                             </span>

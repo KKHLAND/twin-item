@@ -1,30 +1,48 @@
 @import "tailwindcss";
 
 :root {
-  --brand: #be1e2e;
-  --brand-hover: #921825;
-  --brand-tint: #fbf2f3;
-  --ai: #2f68c5;
-  --ai-hover: #2454a3;
-  --ai-tint: #f1f5fd;
+  /* Blue-rethemed PixyNote Design System */
+  --brand: #1d4ed8;
+  --brand-strong: #1e40af;
+  --brand-tint: #eff6ff;
+  --brand-muted: #4b6fa8;
+
+  --accent: #0284c7;
+  --accent-strong: #0369a1;
+  --accent-tint: #f0f9ff;
+
   --ink: #172033;
   --muted: #667085;
   --canvas: #fafbfc;
   --surface: #ffffff;
   --border: #e3e9f1;
+
+  --platform: #1e3354;
+  --platform-strong: #131d31;
+
+  --mist-left: rgba(37, 99, 235, 0.11);
+  --mist-right: rgba(14, 165, 233, 0.13);
+
   --radius-control: 10px;
   --radius-card: 16px;
+  --shadow-sm: 0 6px 20px rgba(36, 50, 74, 0.06);
+  --shadow-lg: 0 16px 40px rgba(36, 50, 74, 0.08);
+  --shadow-hero-card: 0 5px 18px rgba(36, 50, 74, 0.045);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--canvas);
+  background-color: #ffffff;
   color: var(--ink);
   font-family:
     "Pretendard Variable",
@@ -36,6 +54,27 @@ body {
     "Segoe UI",
     sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Signature PixyNote dual-mist atmosphere (re-themed in Royal Blue + Sky Cyan) */
+.blue-atmosphere-bg {
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(ellipse 58% 44% at 14% 12%, var(--mist-left), transparent 72%),
+    radial-gradient(ellipse 58% 44% at 86% 16%, var(--mist-right), transparent 72%),
+    radial-gradient(ellipse 46% 36% at 50% 48%, rgba(59, 130, 246, 0.05), transparent 75%);
+}
+
+.pixy-shadow-sm {
+  box-shadow: var(--shadow-sm);
+}
+
+.pixy-shadow-lg {
+  box-shadow: var(--shadow-lg);
+}
+
+.pixy-shadow-hero {
+  box-shadow: var(--shadow-hero-card);
 }
 
 .katex-block-wrap {
@@ -50,8 +89,8 @@ body {
 }
 
 .math-fallback {
-  background: #fef2f2;
-  color: #be1e2e;
+  background: #eff6ff;
+  color: #1d4ed8;
   padding: 0.1rem 0.35rem;
   border-radius: 4px;
   font-size: 0.9em;
@@ -69,7 +108,7 @@ body {
   page-break-inside: avoid;
 }
 
-/* Custom subtle scrollbars */
+/* Subtle scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
