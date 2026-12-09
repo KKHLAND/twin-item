@@ -4,10 +4,14 @@
   "private": true,
   "description": "시험지 하나로, 쌍둥이 문제부터 해설까지 - AI Exam OCR, Editor, Twin Question Generator & Multi-format Exporter",
   "scripts": {
+    "postinstall": "node scripts/copy-pdf-worker.mjs",
+    "predev": "node scripts/copy-pdf-worker.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-pdf-worker.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "typecheck": "tsc --noEmit",
     "copy-pdf-worker": "node scripts/copy-pdf-worker.mjs"
   },
   "dependencies": {
